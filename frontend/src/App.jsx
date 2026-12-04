@@ -1,0 +1,88 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import Layout from './components/Layout';
+import ProtectedRoute from './routes/ProtectedRoute';
+import RoleRoute from './routes/RoleRoute';
+
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Events from './pages/Events';
+import EventDetail from './pages/EventDetail';
+import Showcase from './pages/Showcase';
+import NotFound from './pages/NotFound';
+
+import Dashboard from './pages/Dashboard';
+import Profile from './pages/Profile';
+import Teams from './pages/Teams';
+import CreateTeam from './pages/CreateTeam';
+import TeamDetail from './pages/TeamDetail';
+import JoinRequests from './pages/JoinRequests';
+import TaskBoard from './pages/TaskBoard';
+import TeamChat from './pages/TeamChat';
+import TeamFiles from './pages/TeamFiles';
+import ProjectWorkspace from './pages/ProjectWorkspace';
+import Meetings from './pages/Meetings';
+import LiveMeeting from './pages/LiveMeeting';
+import SubmitProject from './pages/SubmitProject';
+import AiTools from './pages/AiTools';
+
+import JudgeDashboard from './pages/JudgeDashboard';
+import AdminDashboard from './pages/AdminDashboard';
+import AdminUsers from './pages/AdminUsers';
+import AdminEvents from './pages/AdminEvents';
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              {/* Public */}
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/events" element={<Events />} />
+              <Route path="/events/:id" element={<EventDetail />} />
+              <Route path="/showcase" element={<Showcase />} />
+
+              {/* Authenticated */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/teams" element={<Teams />} />
+                <Route path="/teams/new" element={<CreateTeam />} />
+                <Route path="/teams/:id" element={<TeamDetail />} />
+                <Route path="/teams/:id/requests" element={<JoinRequests />} />
+                <Route path="/teams/:id/board" element={<TaskBoard />} />
+                <Route path="/teams/:id/chat" element={<TeamChat />} />
+                <Route path="/teams/:id/files" element={<TeamFiles />} />
+                <Route path="/teams/:id/workspace" element={<ProjectWorkspace />} />
+                <Route path="/teams/:id/meetings" element={<Meetings />} />
+                <Route path="/meetings/:meetingId" element={<LiveMeeting />} />
+                <Route path="/teams/:id/submit" element={<SubmitProject />} />
+                <Route path="/ai" element={<AiTools />} />
+              </Route>
+
+              {/* Judge */}
+              <Route element={<RoleRoute roles={['judge', 'organizer']} />}>
+                <Route path="/judge" element={<JudgeDashboard />} />
+              </Route>
+
+              {/* Organizer / Admin */}
+              <Route element={<RoleRoute roles={['organizer']} />}>
+                <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/users" element={<AdminUsers />} />
+                <Route path="/admin/events" element={<AdminEvents />} />
+              </Route>
+
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}

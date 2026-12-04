@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { io } from 'socket.io-client';
+import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
+
+export default function TeamChat() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [team, setTeam] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [channel, setChannel] = useState('general');
+  const [text, setText] = useState('');
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    api.get(`/teams/${id}`).then((r) => setTeam(r.data.team));
+  }, [id]);
+
+  useEffect(() => {
+    api.get(`/chat/${id}?channel=${channel}`).then((r) => setMessages(r.data.messages || []));
+
+    const socket = io('/', { withCredentials: true });
+    socket.emit('team:join', id);
+    socket.on('chat:message', (msg) => {
+      if (msg.channel === channel) {
+        setMessages((prev) => (prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]));
+      }
+    });
+    return () => socket.disconnect();
+  }, [id, channel]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    const { data } = await api.post(`/chat/${id}`, { text, channel });
+    setMessages((prev) => (prev.some((m) => m._id === data.message._id) ? prev : [...prev, data.message]));
+    setText('');
+  };
+
+  return (
+    <div className="container animate-up">
+      <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr 220px', gap: 32, alignItems: 'start' }}>
+        {/* Left: Team & Members */}
+        <div>
+          <Link to={`/teams/${id}`} className="cap">{team?.name || 'Team'}</Link>
+          <h1 style={{ fontSize: 40, margin: '6px 0 20px' }}>Chat</h1>
+          <div className="cap" style={{ marginBottom: 10 }}>Members · {team?.members?.length || 0}</div>
+          {(team?.members || []).map((m, idx) => {
+            const initials = (m.name || 'U').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <div key={m._id} className="rw" style={{ borderTop: idx === 0 ? '2px solid var(--border)' : '1px solid var(--line)', padding: '9px 0' }}>
+                <div className="ini">{initials}</div>
+                <div style={{ flex: 1, fontSize: 14 }}>
+                  <b>{m.name}</b><br />
+                  <span style={{ color: 'var(--ink-soft)', fontSize: 12 }}>
+                    {String(m._id) === String(team?.leader?._id) ? 'Leader' : m.role}
+                  </span>
+                </div>
+                <i className="live" />
+              </div>
+            );
+          })}
+
+          <div className="cap" style={{ margin: '18px 0 8px' }}>Channels</div>
+          {['general', 'backend', 'frontend', 'design'].map((ch) => (
+            <button
+              key={ch}
+              type="button"
+              onClick={() => setChannel(ch)}
+              className={`sl ${channel === ch ? 'on' : ''}`}
+              style={{ background: 'none', border: 0, cursor: 'pointer', width: '100%' }}
+            >
+              <i /># {ch}
+            </button>
+          ))}
+        </div>
+
+        {/* Center: AI Summary + Messages + Input */}
+        <div style={{ display: 'flex', flexDirection: 'column', height: 560 }}>
+          <div style={{ background: 'var(--dark-card)', color: 'var(--dark-card-text)', padding: '14px 18px', display: 'flex', gap: 14, alignItems: 'center', marginBottom: 16 }}>
+            <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#E0322D', flex: 'none' }} />
+            <div style={{ fontSize: 14, lineHeight: 1.45 }}>
+              <span className="cap" style={{ color: 'inherit', opacity: 0.75 }}>Team Channel · #{channel}</span><br />
+              {team?.description || 'Real-time Socket.IO chat saved to MongoDB.'}
+            </div>
+          </div>
+
+          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingRight: 6 }}>
+            {messages.map((m) => {
+              const isMe = String(m.sender?._id || m.sender) === String(user?._id);
+              const initials = (m.sender?.name || 'M').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+              return (
+                <div
+                  key={m._id}
+                  className="msg"
+                  style={{ display: 'flex', gap: 12, flexDirection: isMe ? 'row-reverse' : 'row' }}
+                >
+                  <div className="ini" style={isMe ? { background: 'var(--accent)', color: '#fff' } : {}}>{initials}</div>
+                  <div
+                    style={
+                      isMe
+                        ? { fontSize: 15, lineHeight: 1.5, background: 'var(--dark-card)', color: 'var(--dark-card-text)', padding: '12px 16px' }
+                        : { fontSize: 15, lineHeight: 1.5 }
+                    }
+                  >
+                    {!isMe && (
+                      <>
+                        <b>{m.sender?.name}</b>{' '}
+                        <span className="cap" style={{ fontSize: 11 }}>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <br />
+                      </>
+                    )}
+                    {m.text}
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={bottomRef} />
+          </div>
+
+          <form onSubmit={send} style={{ display: 'flex', border: '2px solid var(--border)', background: 'var(--surface)', marginTop: 14 }}>
+            <input
+              placeholder={`Message #${channel}`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              style={{ flex: 1, minHeight: 52, border: 0, background: 'transparent', color: 'var(--ink)', padding: '0 16px', font: '16px Inter, sans-serif', outline: 'none' }}
+            />
+            <button type="submit" className="btn" style={{ minHeight: 52, border: 0 }}>Send →</button>
+          </form>
+        </div>
+
+        {/* Right: Pinned */}
+        <div>
+          <div className="cap" style={{ marginBottom: 10 }}>Pinned</div>
+          <div className="card" style={{ marginBottom: 10, fontSize: 14, padding: 14 }}>
+            GitHub repo<br />
+            {team?.githubRepo ? (
+              <a href={team.githubRepo} target="_blank" rel="noreferrer" className="lk">Open →</a>
+            ) : (
+              <Link to={`/teams/${id}/workspace`} className="lk">Link repo →</Link>
+            )}
+          </div>
+          <div className="card" style={{ marginBottom: 10, fontSize: 14, padding: 14 }}>
+            Shared files<br />
+            <Link to={`/teams/${id}/files`} className="lk">Open →</Link>
+          </div>
+          <div className="card" style={{ marginBottom: 16, fontSize: 14, padding: 14 }}>
+            Live meetings<br />
+            <Link to={`/teams/${id}/meetings`} className="lk">Open →</Link>
+          </div>
+          <div className="t" style={{ background: '#E0322D', borderRadius: '50%', width: 90, height: 90 }} />
+        </div>
+      </div>
+    </div>
+  );
+}

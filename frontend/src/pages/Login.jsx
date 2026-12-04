@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { LoginTileGrid } from '../components/BauhausTiles';
+
+export default function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const u = await login(email, password);
+      if (u.role === 'organizer') navigate('/admin');
+      else if (u.role === 'judge') navigate('/judge');
+      else navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Login failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="container animate-up" style={{ paddingTop: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 396px', gap: 60, alignItems: 'start' }}>
+        <div>
+          <div className="cap">01 Login</div>
+          <h1 style={{ fontSize: 68, lineHeight: 1.05, marginTop: 12, marginBottom: 44 }}>
+            Welcome
+            <br />
+            back.
+          </h1>
+          <LoginTileGrid />
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ paddingTop: 20 }}>
+          {error && (
+            <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 16, fontSize: 14 }}>
+              {error}
+            </div>
+          )}
+
+          <label className="cap" htmlFor="e">Email</label>
+          <input
+            id="e"
+            type="email"
+            required
+            className="in"
+            style={{ margin: '6px 0 18px' }}
+            placeholder="you@college.edu"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+
+          <label className="cap" htmlFor="p">Password</label>
+          <input
+            id="p"
+            type="password"
+            required
+            className="in"
+            style={{ margin: '6px 0 22px' }}
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          <button type="submit" disabled={busy} className="btn" style={{ width: '100%' }}>
+            {busy ? 'Logging in...' : 'Log in →'}
+          </button>
+
+          <div style={{ fontSize: 14, marginTop: 18 }}>
+            No account?{' '}
+            <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+              Register
+            </Link>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
