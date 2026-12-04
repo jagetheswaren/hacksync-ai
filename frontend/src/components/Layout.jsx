@@ -23,7 +23,7 @@ export default function Layout() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <BauhausMenu primaryTeamId={primaryTeamId} />
 
-      <main style={{ flex: 1, padding: '36px 0 80px' }}>
+      <main style={{ flex: 1, padding: '104px 0 80px' }}>
         <div className="container">
           <Outlet />
         </div>
