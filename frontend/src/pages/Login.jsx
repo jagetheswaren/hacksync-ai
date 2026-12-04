@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { isStaticDemoMode } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { LoginTileGrid } from '../components/BauhausTiles';
 
@@ -81,6 +82,24 @@ export default function Login() {
               Register
             </Link>
           </div>
+
+          {isStaticDemoMode() && (
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--divider)' }}>
+              <div className="cap" style={{ marginBottom: 8 }}>Quick Demo Accounts (password123)</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {['leader@hacksync.ai', 'student@hacksync.ai', 'organizer@hacksync.ai', 'judge@hacksync.ai'].map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => { setEmail(em); setPassword('password123'); }}
+                  >
+                    {em.split('@')[0]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </form>
       </div>
     </div>

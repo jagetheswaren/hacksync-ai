@@ -1,14 +1,27 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import api, { getSavedBackendUrl, isStaticDemoMode, setSavedBackendUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { BauhausLogo } from './BauhausTiles';
 
 export default function BauhausMenu({ primaryTeamId }) {
   const [open, setOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const [showConn, setShowConn] = useState(false);
+  const [apiInput, setApiInput] = useState(() => getSavedBackendUrl());
+  const { user, logout, refreshUser } = useAuth();
   const { dark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  const isGhPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+  const demoMode = isStaticDemoMode();
+
+  const saveBackend = async (e) => {
+    e.preventDefault();
+    setSavedBackendUrl(apiInput.trim());
+    setShowConn(false);
+    await refreshUser();
+  };
 
   const teamBase = primaryTeamId ? `/teams/${primaryTeamId}` : '/teams';
 
@@ -78,6 +91,16 @@ export default function BauhausMenu({ primaryTeamId }) {
               {dark ? 'Light' : 'Dark'}
             </button>
 
+            {isGhPages && (
+              <button
+                type="button"
+                onClick={() => setShowConn((s) => !s)}
+                className={`btn btn-sm ${demoMode ? 'btn-red' : ''}`}
+              >
+                {demoMode ? 'Demo · Connect API' : 'API Connected'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
@@ -91,6 +114,31 @@ export default function BauhausMenu({ primaryTeamId }) {
           </div>
         </div>
       </header>
+
+      {isGhPages && showConn && (
+        <div style={{ borderBottom: '1px solid var(--divider)', background: 'var(--surface)', padding: '14px 0' }}>
+          <form onSubmit={saveBackend} className="container" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="cap">Backend API URL:</span>
+            <input
+              className="in"
+              style={{ flex: 1, minWidth: 240, minHeight: 38 }}
+              placeholder="https://your-backend.onrender.com/api (leave blank for Demo Mode)"
+              value={apiInput}
+              onChange={(e) => setApiInput(e.target.value)}
+            />
+            <button type="submit" className="btn btn-red btn-sm">Connect</button>
+            {getSavedBackendUrl() && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => { setApiInput(''); setSavedBackendUrl(''); setShowConn(false); refreshUser(); }}
+              >
+                Use Demo Mode
+              </button>
+            )}
+          </form>
+        </div>
+      )}
 
       {/* Backdrop */}
       {open && (
