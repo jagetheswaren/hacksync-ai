@@ -38,21 +38,25 @@ export default function BauhausMenu({ primaryTeamId }) {
         { n: '01', label: 'Home', to: '/' },
         { n: '02', label: 'Dashboard', to: '/dashboard' },
         { n: '03', label: 'Teams', to: '/teams' },
+        { n: '04', label: 'Create team', to: '/teams/new' },
         ...(primaryTeamId
           ? [
-              { n: '04', label: 'Team chat', to: `${teamBase}/chat` },
-              { n: '05', label: 'Team tasks', to: `${teamBase}/board` },
-              { n: '06', label: 'Shared files', to: `${teamBase}/files` },
-              { n: '07', label: 'Meetings', to: `${teamBase}/meetings` },
+              { n: '05', label: 'Team chat', to: `${teamBase}/chat` },
+              { n: '06', label: 'Team tasks', to: `${teamBase}/board` },
+              { n: '07', label: 'Shared files', to: `${teamBase}/files` },
+              { n: '08', label: 'Workspace', to: `${teamBase}/workspace` },
+              { n: '09', label: 'Meetings', to: `${teamBase}/meetings` },
+              { n: '10', label: 'Submit project', to: `${teamBase}/submit` },
             ]
           : []),
-        { n: primaryTeamId ? '08' : '04', label: 'Events', to: '/events' },
-        { n: primaryTeamId ? '09' : '05', label: 'AI tools', to: '/ai' },
-        { n: primaryTeamId ? '10' : '06', label: 'Profile', to: '/profile' },
+        { n: primaryTeamId ? '11' : '05', label: 'Events', to: '/events' },
+        { n: primaryTeamId ? '12' : '06', label: 'Showcase', to: '/showcase' },
+        { n: primaryTeamId ? '13' : '07', label: 'AI tools', to: '/ai' },
+        { n: primaryTeamId ? '14' : '08', label: 'Profile', to: '/profile' },
         ...(user.role === 'organizer'
-          ? [{ n: primaryTeamId ? '11' : '07', label: 'Admin', to: '/admin' }]
+          ? [{ n: primaryTeamId ? '15' : '09', label: 'Admin', to: '/admin' }]
           : user.role === 'judge'
-          ? [{ n: primaryTeamId ? '11' : '07', label: 'Judge', to: '/judge' }]
+          ? [{ n: primaryTeamId ? '15' : '09', label: 'Judge', to: '/judge' }]
           : []),
       ]
     : [
@@ -60,9 +64,8 @@ export default function BauhausMenu({ primaryTeamId }) {
         { n: '02', label: 'Events', to: '/events' },
         { n: '03', label: 'Showcase', to: '/showcase' },
         { n: '04', label: 'Teams', to: '/teams' },
-        { n: '05', label: 'AI tools', to: '/ai' },
-        { n: '06', label: 'Login', to: '/login' },
-        { n: '07', label: 'Register', to: '/register' },
+        { n: '05', label: 'Login', to: '/login' },
+        { n: '06', label: 'Register', to: '/register' },
       ];
 
   return (
@@ -77,7 +80,11 @@ export default function BauhausMenu({ primaryTeamId }) {
             <Link to="/events" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Events</Link>
             <Link to="/showcase" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Showcase</Link>
             {user ? (
-              <Link to="/dashboard" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Dashboard</Link>
+              <>
+                <Link to="/dashboard" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Dashboard</Link>
+                <Link to="/teams" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Teams</Link>
+                <Link to="/ai" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>AI Tools</Link>
+              </>
             ) : (
               <Link to="/login" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Login</Link>
             )}

@@ -384,8 +384,9 @@ textarea.in {
 .drawer-open .smi:nth-child(6) { transition-delay: 0.45s; }
 .drawer-open .smi:nth-child(7) { transition-delay: 0.50s; }
 .drawer-open .smi:nth-child(8) { transition-delay: 0.55s; }
-.drawer-open .smi:nth-child(9) { transition-delay: 0.60s; }
-.drawer-open .smi:nth-child(10) { transition-delay: 0.65s; }
+.drawer-open .smi:nth-child(9) { transition-delay: 0.56s; }
+.drawer-open .smi:nth-child(10) { transition-delay: 0.60s; }
+.drawer-open .smi:nth-child(n+11) { transition-delay: 0.64s; }
 
 .sms {
   margin-top: auto;

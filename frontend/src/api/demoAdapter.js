@@ -277,6 +277,16 @@ export async function handleDemoRequest(config) {
   if (/^\/teams\/[^/]+\/join$/.test(rawUrl) && method === 'POST') {
     return ok(config, { message: 'Join request sent (demo mode).' }, 201);
   }
+  if (/^\/teams\/[^/]+\/requests\/[^/]+$/.test(rawUrl) && method === 'PUT') {
+    const teamId = rawUrl.split('/')[2];
+    const team = state.teams.find((t) => t._id === teamId) || state.teams[0];
+    return ok(config, { team });
+  }
+  if (/^\/teams\/[^/]+\/workspace$/.test(rawUrl) && method === 'PUT') {
+    const teamId = rawUrl.split('/')[2];
+    state.teams = state.teams.map((t) => (t._id === teamId ? { ...t, ...body } : t));
+    return ok(config, { team: state.teams.find((t) => t._id === teamId) || state.teams[0] });
+  }
 
   // Tasks
   if (rawUrl === '/tasks' && method === 'GET') {
@@ -323,12 +333,49 @@ export async function handleDemoRequest(config) {
   }
 
   // Meetings & Files
+  if (rawUrl === '/meetings' && method === 'POST') {
+    const m = {
+      _id: `meet_${Date.now()}`,
+      team: state.teams[0],
+      title: body.title || 'Team Sync',
+      meetingCode: Math.random().toString(16).slice(2, 10),
+      host: state.currentUser || DEMO_USERS[0],
+      status: 'live',
+      notes: '',
+    };
+    state.meetings.unshift(m);
+    return ok(config, { meeting: m }, 201);
+  }
   if (/^\/meetings\/team\/[^/]+$/.test(rawUrl)) return ok(config, { meetings: state.meetings });
   if (/^\/meetings\/[^/]+\/token$/.test(rawUrl)) {
     return ok(config, { configured: false, message: 'Connect a live backend server for LiveKit cloud tokens.' });
   }
-  if (/^\/meetings\/[^/]+$/.test(rawUrl) && method === 'GET') return ok(config, { meeting: state.meetings[0] });
+  if (/^\/meetings\/[^/]+$/.test(rawUrl) && method === 'GET') {
+    const id = rawUrl.split('/')[2];
+    const meeting = state.meetings.find((m) => m._id === id || m.meetingCode === id) || state.meetings[0];
+    return ok(config, { meeting });
+  }
+  if (/^\/meetings\/[^/]+$/.test(rawUrl) && method === 'PUT') {
+    const id = rawUrl.split('/')[2];
+    state.meetings = state.meetings.map((m) => (m._id === id ? { ...m, ...body } : m));
+    return ok(config, { meeting: state.meetings.find((m) => m._id === id) || state.meetings[0] });
+  }
   if (/^\/files\/team\/[^/]+$/.test(rawUrl) && method === 'GET') return ok(config, { files: state.files });
+  if (rawUrl === '/submissions' && method === 'POST') {
+    const sub = {
+      _id: `sub_${Date.now()}`,
+      team: state.teams[0],
+      event: state.events[0],
+      title: 'Demo Submission',
+      description: 'Submitted in static demo mode.',
+      techStack: ['React', 'Node.js'],
+      githubUrl: 'https://github.com/jagetheswaren/hacksync-ai',
+      images: [],
+      score: null,
+    };
+    state.submissions.unshift(sub);
+    return ok(config, { submission: sub }, 201);
+  }
 
   // Admin & Users
   if (rawUrl === '/users' && method === 'GET') return ok(config, { users: DEMO_USERS });
