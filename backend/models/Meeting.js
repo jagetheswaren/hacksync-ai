@@ -8,9 +8,17 @@ const meetingSchema = new mongoose.Schema(
     host: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     scheduledFor: { type: Date, default: Date.now },
     status: { type: String, enum: ['scheduled', 'live', 'ended'], default: 'live' },
+    endedAt: { type: Date, default: null },
     notes: { type: String, default: '', maxlength: 5000 },
     slidesUrl: { type: String, default: '' },
     actionItems: [{ type: String }],
+    activeParticipants: [
+      {
+        user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        name: { type: String, default: '' },
+        joinedAt: { type: Date, default: Date.now },
+      },
+    ],
     activePresentation: {
       fileId: { type: String, default: '' },
       fileName: { type: String, default: '' },
@@ -21,5 +29,7 @@ const meetingSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+meetingSchema.index({ team: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Meeting', meetingSchema);

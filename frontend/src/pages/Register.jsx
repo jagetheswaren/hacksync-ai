@@ -26,15 +26,15 @@ export default function Register() {
 
   return (
     <div className="container animate-up" style={{ paddingTop: 28 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 396px', gap: 60, alignItems: 'start' }}>
+      <div className="grid-auth">
         <div>
           <div className="cap">02 Register</div>
-          <h1 style={{ fontSize: 68, lineHeight: 1.05, marginTop: 12 }}>
+          <h1 style={{ fontSize: 'clamp(40px, 6vw, 68px)', lineHeight: 1.05, marginTop: 12 }}>
             Join a
             <br />
             hackathon.
           </h1>
-          <div style={{ fontSize: 15, marginTop: 18, marginBottom: 40, width: 340, lineHeight: 1.5, color: 'var(--ink-soft)' }}>
+          <div style={{ fontSize: 15, marginTop: 18, marginBottom: 40, maxWidth: 340, width: '100%', lineHeight: 1.5, color: 'var(--ink-soft)' }}>
             New accounts start as Participant. Create or join a team after you sign in.
           </div>
           <RegisterTileRow />
@@ -50,6 +50,8 @@ export default function Register() {
           <label className="cap" htmlFor="n">Name</label>
           <input
             id="n"
+            name="name"
+            autoComplete="name"
             className="in"
             required
             style={{ margin: '6px 0 16px' }}
@@ -61,7 +63,9 @@ export default function Register() {
           <label className="cap" htmlFor="e">Email</label>
           <input
             id="e"
+            name="email"
             type="email"
+            autoComplete="email"
             className="in"
             required
             style={{ margin: '6px 0 16px' }}
@@ -73,12 +77,14 @@ export default function Register() {
           <label className="cap" htmlFor="p">Password</label>
           <input
             id="p"
+            name="password"
             type="password"
+            autoComplete="new-password"
             className="in"
             required
-            minLength={6}
+            minLength={8}
             style={{ margin: '6px 0 16px' }}
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />

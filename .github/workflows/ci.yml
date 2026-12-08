@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  build-and-check:
+  backend-and-frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,14 +16,16 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install backend dependencies & syntax check
+      - name: Install backend dependencies & run security/API tests
         working-directory: backend
         run: |
           npm ci
           node -e "const { app } = require('./server.js'); if (!app) process.exit(1); console.log('Backend loaded cleanly');"
+          npm test
 
-      - name: Install frontend dependencies & build
+      - name: Install frontend dependencies, run tests & build
         working-directory: frontend
         run: |
           npm ci
+          npm test
           npm run build

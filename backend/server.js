@@ -10,6 +10,7 @@ const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
 const { errorHandler } = require('./middleware/error');
+const { processUpcomingDeadlineReminders } = require('./services/reminderService');
 const Team = require('./models/Team');
 const Meeting = require('./models/Meeting');
 const User = require('./models/User');
@@ -29,13 +30,33 @@ const fileRoutes = require('./routes/fileRoutes');
 const githubRoutes = require('./routes/githubRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
-const clientOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+const rawClientOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const primaryClientUrl = rawClientOrigins[0] || 'http://localhost:5173';
+const allowedOrigins = new Set(
+  rawClientOrigins
+    .map((u) => {
+      try {
+        return new URL(u).origin;
+      } catch {
+        return u;
+      }
+    })
+    .filter(Boolean)
+);
+const corsOriginCheck = (origin, cb) => {
+  if (!origin || allowedOrigins.has(origin)) return cb(null, true);
+  return cb(null, false);
+};
 
 const io = new Server(server, {
   cors: {
-    origin: clientOrigin,
+    origin: corsOriginCheck,
     credentials: true,
   },
 });
@@ -58,11 +79,27 @@ io.use((socket, next) => {
   }
 });
 
+const WHITEBOARD_WINDOW_MS = 1000;
+const WHITEBOARD_MAX_EVENTS = 60;
+const WHITEBOARD_MAX_PAYLOAD_BYTES = 256;
+const WHITEBOARD_MAX_COORD = 2000;
+
 io.on('connection', (socket) => {
+  let wbWindowStart = Date.now();
+  let wbEventCount = 0;
+
+  if (socket.userId) {
+    socket.join(`user:${String(socket.userId)}`);
+  }
+
   socket.on('team:join', async (teamId) => {
-    if (!teamId || !socket.userId) return;
-    const isMember = await Team.exists({ _id: teamId, members: socket.userId });
-    if (isMember) socket.join(`team:${teamId}`);
+    try {
+      if (typeof teamId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(teamId) || !socket.userId) return;
+      const isMember = await Team.exists({ _id: teamId, members: socket.userId });
+      if (isMember) socket.join(`team:${teamId}`);
+    } catch {
+      // Ignore malformed team join requests
+    }
   });
 
   const resolveAuthorizedMeeting = async (meetingId) => {
@@ -80,99 +117,260 @@ io.on('connection', (socket) => {
     return { meeting, team, roomKey: `meeting:${meeting.meetingCode}` };
   };
 
-  socket.on('meeting:join', async ({ meetingId, user }) => {
-    const ctx = await resolveAuthorizedMeeting(meetingId);
-    if (!ctx) return;
-    socket.join(ctx.roomKey);
-    socket.to(ctx.roomKey).emit('meeting:user-joined', { socketId: socket.id, user });
-    if (ctx.meeting.activePresentation?.fileId) {
-      socket.emit('meeting:present', ctx.meeting.activePresentation);
+  socket.on('meeting:join', async ({ meetingId, user } = {}) => {
+    try {
+      const ctx = await resolveAuthorizedMeeting(meetingId);
+      if (!ctx) return;
+      socket.join(ctx.roomKey);
+      socket.activeMeetingCode = ctx.meeting.meetingCode;
+
+      const userDoc = await User.findById(socket.userId).select('name');
+      const displayName = userDoc?.name || String(user || 'Member');
+      await Meeting.updateOne(
+        { _id: ctx.meeting._id },
+        { $pull: { activeParticipants: { user: socket.userId } } }
+      );
+      const updatedMeeting = await Meeting.findByIdAndUpdate(
+        ctx.meeting._id,
+        {
+          $push: {
+            activeParticipants: {
+              user: socket.userId,
+              name: displayName,
+              joinedAt: new Date(),
+            },
+          },
+        },
+        { new: true }
+      ).select('activeParticipants');
+
+      socket.to(ctx.roomKey).emit('meeting:user-joined', { socketId: socket.id, user: displayName });
+      io.to(ctx.roomKey).emit('meeting:participants', {
+        participants: updatedMeeting?.activeParticipants || [],
+      });
+      if (ctx.meeting.activePresentation?.fileId) {
+        socket.emit('meeting:present', ctx.meeting.activePresentation);
+      }
+    } catch {
+      // Ignore malformed meeting join requests
     }
   });
 
-  socket.on('meeting:present', async ({ meetingId, fileId, fileName, fileCategory, slide }) => {
-    const ctx = await resolveAuthorizedMeeting(meetingId);
-    if (!ctx) return;
-    const canPresent =
-      String(ctx.meeting.host) === String(socket.userId) ||
-      String(ctx.team.leader) === String(socket.userId);
-    if (!canPresent) return;
-
-    const payload = {
-      fileId: String(fileId || ''),
-      fileName: String(fileName || ''),
-      fileCategory: String(fileCategory || ''),
-      slide: Number(slide) || 1,
-      presenterId: String(socket.userId),
-    };
-    ctx.meeting.activePresentation = payload;
-    await ctx.meeting.save();
-    io.to(ctx.roomKey).emit('meeting:present', payload);
+  socket.on('disconnect', async () => {
+    if (!socket.activeMeetingCode || !socket.userId) return;
+    try {
+      const updated = await Meeting.findOneAndUpdate(
+        { meetingCode: socket.activeMeetingCode },
+        { $pull: { activeParticipants: { user: socket.userId } } },
+        { new: true }
+      ).select('activeParticipants meetingCode');
+      if (updated) {
+        io.to(`meeting:${updated.meetingCode}`).emit('meeting:participants', {
+          participants: updated.activeParticipants || [],
+        });
+      }
+    } catch {
+      // Ignore cleanup errors on disconnect
+    }
   });
 
-  socket.on('meeting:stop-present', async ({ meetingId }) => {
-    const ctx = await resolveAuthorizedMeeting(meetingId);
-    if (!ctx) return;
-    const canPresent =
-      String(ctx.meeting.host) === String(socket.userId) ||
-      String(ctx.team.leader) === String(socket.userId);
-    if (!canPresent) return;
+  socket.on('meeting:present', async ({ meetingId, fileId, fileName, fileCategory, slide } = {}) => {
+    try {
+      const ctx = await resolveAuthorizedMeeting(meetingId);
+      if (!ctx) return;
+      const canPresent =
+        String(ctx.meeting.host) === String(socket.userId) ||
+        String(ctx.team.leader) === String(socket.userId);
+      if (!canPresent) return;
 
-    ctx.meeting.activePresentation = { fileId: '', fileName: '', fileCategory: '', slide: 1, presenterId: '' };
-    await ctx.meeting.save();
-    io.to(ctx.roomKey).emit('meeting:stop-present');
-  });
-
-  socket.on('meeting:slide', async ({ meetingId, slide }) => {
-    const ctx = await resolveAuthorizedMeeting(meetingId);
-    if (!ctx) return;
-    const canPresent =
-      String(ctx.meeting.host) === String(socket.userId) ||
-      String(ctx.team.leader) === String(socket.userId);
-    if (!canPresent) return;
-
-    const nextSlide = Math.max(1, Number(slide) || 1);
-    if (ctx.meeting.activePresentation?.fileId) {
-      ctx.meeting.activePresentation.slide = nextSlide;
+      const payload = {
+        fileId: String(fileId || ''),
+        fileName: String(fileName || ''),
+        fileCategory: String(fileCategory || ''),
+        slide: Number(slide) || 1,
+        presenterId: String(socket.userId),
+      };
+      ctx.meeting.activePresentation = payload;
       await ctx.meeting.save();
+      io.to(ctx.roomKey).emit('meeting:present', payload);
+    } catch {
+      // Ignore malformed presentation requests
     }
-    io.to(ctx.roomKey).emit('meeting:slide', { slide: nextSlide });
   });
 
-  socket.on('meeting:signal', ({ to, signal, user }) => {
-    if (to) io.to(to).emit('meeting:signal', { from: socket.id, signal, user });
+  socket.on('meeting:stop-present', async ({ meetingId } = {}) => {
+    try {
+      const ctx = await resolveAuthorizedMeeting(meetingId);
+      if (!ctx) return;
+      const canPresent =
+        String(ctx.meeting.host) === String(socket.userId) ||
+        String(ctx.team.leader) === String(socket.userId);
+      if (!canPresent) return;
+
+      ctx.meeting.activePresentation = { fileId: '', fileName: '', fileCategory: '', slide: 1, presenterId: '' };
+      await ctx.meeting.save();
+      io.to(ctx.roomKey).emit('meeting:stop-present');
+    } catch {
+      // Ignore malformed stop-present requests
+    }
   });
 
-  socket.on('meeting:chat', async ({ meetingId, message }) => {
-    const ctx = await resolveAuthorizedMeeting(meetingId);
-    if (!ctx || !socket.rooms.has(ctx.roomKey)) return;
-    const text = String(message?.text || '').trim().slice(0, 1000);
-    if (!text) return;
-    const senderDoc = await User.findById(socket.userId).select('name');
-    io.to(ctx.roomKey).emit('meeting:chat', {
-      sender: senderDoc?.name || 'Member',
-      senderId: String(socket.userId),
-      text,
-      sentAt: new Date().toISOString(),
-    });
+  socket.on('meeting:slide', async ({ meetingId, slide } = {}) => {
+    try {
+      const ctx = await resolveAuthorizedMeeting(meetingId);
+      if (!ctx) return;
+      const canPresent =
+        String(ctx.meeting.host) === String(socket.userId) ||
+        String(ctx.team.leader) === String(socket.userId);
+      if (!canPresent) return;
+
+      const nextSlide = Math.max(1, Number(slide) || 1);
+      if (ctx.meeting.activePresentation?.fileId) {
+        ctx.meeting.activePresentation.slide = nextSlide;
+        await ctx.meeting.save();
+      }
+      io.to(ctx.roomKey).emit('meeting:slide', { slide: nextSlide });
+    } catch {
+      // Ignore malformed slide requests
+    }
   });
 
-  socket.on('whiteboard:draw', ({ teamId, stroke }) => {
-    if (teamId) socket.to(`team:${teamId}`).emit('whiteboard:draw', stroke);
+  socket.on('meeting:signal', ({ to, signal, user } = {}) => {
+    if (typeof to !== 'string' || !to) return;
+    const targetSocket = io.sockets.sockets.get(to);
+    if (!targetSocket) return;
+    const sharedMeetingRoom = Array.from(socket.rooms).some(
+      (room) => room.startsWith('meeting:') && targetSocket.rooms.has(room)
+    );
+    if (!sharedMeetingRoom) return;
+    io.to(to).emit('meeting:signal', { from: socket.id, signal, user });
+  });
+
+  socket.on('meeting:chat', async ({ meetingId, message } = {}) => {
+    try {
+      const ctx = await resolveAuthorizedMeeting(meetingId);
+      if (!ctx || !socket.rooms.has(ctx.roomKey)) return;
+      const text = String(message?.text || '').trim().slice(0, 1000);
+      if (!text) return;
+      const senderDoc = await User.findById(socket.userId).select('name');
+      io.to(ctx.roomKey).emit('meeting:chat', {
+        sender: senderDoc?.name || 'Member',
+        senderId: String(socket.userId),
+        text,
+        sentAt: new Date().toISOString(),
+      });
+    } catch {
+      // Ignore malformed chat requests
+    }
+  });
+
+  socket.on('whiteboard:draw', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (!payload || typeof payload !== 'object') {
+      return reply({ ok: false, message: 'Invalid whiteboard payload.' });
+    }
+
+    const { teamId, stroke } = payload;
+    if (typeof teamId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(teamId)) {
+      return reply({ ok: false, message: 'Invalid team ID.' });
+    }
+    if (!socket.rooms.has(`team:${teamId}`)) {
+      return reply({ ok: false, message: 'Forbidden: join the team room first.' });
+    }
+
+    const now = Date.now();
+    if (now - wbWindowStart >= WHITEBOARD_WINDOW_MS) {
+      wbWindowStart = now;
+      wbEventCount = 0;
+    }
+    wbEventCount += 1;
+    if (wbEventCount > WHITEBOARD_MAX_EVENTS) {
+      return reply({ ok: false, message: 'Whiteboard rate limit exceeded.' });
+    }
+
+    if (!stroke || typeof stroke !== 'object' || Array.isArray(stroke)) {
+      return reply({ ok: false, message: 'Invalid stroke object.' });
+    }
+
+    let serializedSize = 0;
+    try {
+      serializedSize = Buffer.byteLength(JSON.stringify(stroke), 'utf8');
+    } catch {
+      return reply({ ok: false, message: 'Unserializable stroke.' });
+    }
+    if (serializedSize > WHITEBOARD_MAX_PAYLOAD_BYTES) {
+      return reply({ ok: false, message: 'Stroke payload too large.' });
+    }
+
+    const { x, y } = stroke;
+    if (
+      typeof x !== 'number' ||
+      typeof y !== 'number' ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      x < 0 ||
+      x > WHITEBOARD_MAX_COORD ||
+      y < 0 ||
+      y > WHITEBOARD_MAX_COORD
+    ) {
+      return reply({ ok: false, message: 'Stroke coordinates out of bounds.' });
+    }
+
+    const cleanStroke = { x: Math.round(x), y: Math.round(y) };
+    Team.updateOne(
+      { _id: teamId },
+      { $push: { whiteboardStrokes: { $each: [cleanStroke], $slice: -2000 } } }
+    ).catch(() => {});
+    socket.to(`team:${teamId}`).emit('whiteboard:draw', cleanStroke);
+    return reply({ ok: true });
+  });
+
+  socket.on('whiteboard:clear', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const teamId = payload?.teamId;
+    if (typeof teamId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(teamId)) {
+      return reply({ ok: false, message: 'Invalid team ID.' });
+    }
+    if (!socket.rooms.has(`team:${teamId}`)) {
+      return reply({ ok: false, message: 'Forbidden: join the team room first.' });
+    }
+    Team.updateOne({ _id: teamId }, { $set: { whiteboardStrokes: [] } }).catch(() => {});
+    socket.to(`team:${teamId}`).emit('whiteboard:clear');
+    return reply({ ok: true });
   });
 });
 
 app.use(helmet());
 app.use(
   cors({
-    origin: clientOrigin,
+    origin: corsOriginCheck,
     credentials: true,
   })
 );
 app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(mongoSanitize());
+
+// In production, cross-site cookies use SameSite=none; enforce Origin/Referer match on state-changing requests
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV !== 'production') return next();
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+
+  const originHeader = req.get('origin');
+  let requestOrigin = originHeader || '';
+  if (!requestOrigin && req.get('referer')) {
+    try {
+      requestOrigin = new URL(req.get('referer')).origin;
+    } catch {
+      requestOrigin = '';
+    }
+  }
+
+  if (!requestOrigin || !allowedOrigins.has(requestOrigin)) {
+    return res.status(403).json({ message: 'Forbidden: invalid or missing request origin.' });
+  }
+  return next();
+});
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -182,8 +380,9 @@ app.get('/api/health', (req, res) => {
       gemini: Boolean(process.env.GEMINI_API_KEY),
       cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY),
       livekit: Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY),
-      github: Boolean(process.env.GITHUB_TOKEN),
+      github: Boolean(process.env.GITHUB_TOKEN || (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET)),
       resend: Boolean(process.env.RESEND_API_KEY),
+      sentry: Boolean(process.env.SENTRY_DSN),
     },
     timestamp: new Date().toISOString(),
   });
@@ -209,13 +408,34 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
+function validateProductionEnv() {
+  if (process.env.NODE_ENV !== 'production') return;
+  const missing = [];
+  if (!process.env.MONGO_URI) missing.push('MONGO_URI');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.includes('replace_with')) {
+    missing.push('JWT_SECRET');
+  }
+  if (!process.env.CLIENT_URL) missing.push('CLIENT_URL');
+  if (missing.length > 0) {
+    console.error(`Missing required production environment variables: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+}
+
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
+  validateProductionEnv();
   connectDB().then(() => {
     server.listen(PORT, () => {
       console.log(`HackSync AI server running on http://localhost:${PORT}`);
     });
+    const reminderInterval = setInterval(() => {
+      processUpcomingDeadlineReminders({ io, clientUrl: primaryClientUrl }).catch((err) => {
+        console.error('Deadline reminder job error:', err.message);
+      });
+    }, 15 * 60 * 1000);
+    reminderInterval.unref();
   });
 }
 

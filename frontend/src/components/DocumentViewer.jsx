@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import JSZip from 'jszip';
+import { getApiBaseUrl } from '../api/client';
 
 function extractSlideText(xmlString) {
   const parser = new DOMParser();
@@ -26,7 +27,8 @@ export default function DocumentViewer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const downloadUrl = file ? `/api/files/${file._id}/download?inline=1` : '';
+  const apiBase = getApiBaseUrl();
+  const downloadUrl = file ? `${apiBase}/files/${file._id}/download?inline=1` : '';
 
   useEffect(() => {
     let cancelled = false;
@@ -133,7 +135,7 @@ export default function DocumentViewer({
         <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginBottom: 16 }}>
           Browser slide preview supports `.pptx` and `.pdf`. Download this `.ppt` file or share your screen to present it.
         </p>
-        <a href={`/api/files/${file._id}/download`} className="btn btn-red btn-sm">Download PPT</a>
+        <a href={`${apiBase}/files/${file._id}/download`} className="btn btn-red btn-sm">Download PPT</a>
       </div>
     );
   }

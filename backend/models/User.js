@@ -11,7 +11,7 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    password: { type: String, required: true, minlength: 6, select: false },
+    password: { type: String, required: true, minlength: 8, select: false },
     role: {
       type: String,
       enum: ['participant', 'leader', 'organizer', 'judge'],
@@ -22,9 +22,25 @@ const userSchema = new mongoose.Schema(
     location: { type: String, default: '', maxlength: 100 },
     availability: { type: String, default: 'Available' },
     photo: { type: String, default: '' },
+    emailVerified: { type: Boolean, default: false },
+    emailVerificationTokenHash: { type: String, default: null, select: false },
+    emailVerificationExpires: { type: Date, default: null, select: false },
+    passwordResetTokenHash: { type: String, default: null, select: false },
+    passwordResetExpires: { type: Date, default: null, select: false },
+    suspended: { type: Boolean, default: false },
+    suspendedReason: { type: String, default: '', maxlength: 300 },
+    githubUsername: { type: String, default: '', trim: true },
+    githubAccessToken: { type: String, default: '', select: false },
+    notificationPreferences: {
+      emailEnabled: { type: Boolean, default: true },
+      deadlineReminders: { type: Boolean, default: true },
+    },
   },
   { timestamps: true }
 );
+
+userSchema.index({ role: 1, suspended: 1 });
+userSchema.index({ name: 'text', email: 'text' });
 
 userSchema.pre('save', async function hashPassword(next) {
   if (!this.isModified('password')) return next();

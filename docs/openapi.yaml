@@ -1,0 +1,631 @@
+openapi: 3.0.3
+info:
+  title: HackSync AI API
+  version: 1.0.0
+  description: Production REST API for HackSync AI MERN Stack Hackathon Management Platform.
+servers:
+  - url: http://localhost:5000/api
+    description: Local Express API
+paths:
+  /health:
+    get:
+      summary: Service and integration health check
+      responses:
+        '200':
+          description: Service healthy
+  /auth/register:
+    post:
+      summary: Register a new participant account and send verification email
+      responses:
+        '201': { description: Account created }
+        '400': { description: Validation error }
+        '409': { description: Email already exists }
+  /auth/login:
+    post:
+      summary: Log in with email and password (sets HttpOnly JWT cookie)
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+        '403': { description: Account suspended }
+  /auth/logout:
+    post:
+      summary: Clear JWT auth cookie
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      summary: Get current authenticated user
+      responses:
+        '200': { description: User profile }
+        '401': { description: Unauthorized }
+  /auth/verify-email/{token}:
+    post:
+      summary: Verify user email using single-use token
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Email verified }
+        '400': { description: Invalid or expired token }
+  /auth/resend-verification:
+    post:
+      summary: Resend verification email to logged-in user
+      responses:
+        '200': { description: Sent }
+        '503': { description: Email service not configured }
+  /auth/forgot:
+    post:
+      summary: Request 30-minute single-use password reset email (enumeration-safe)
+      responses:
+        '200': { description: Generic acknowledgement }
+  /auth/reset/{token}:
+    post:
+      summary: Reset password using single-use token
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Password reset }
+        '400': { description: Invalid or expired token }
+  /auth/password:
+    put:
+      summary: Change password for authenticated user
+      responses:
+        '200': { description: Password updated }
+        '401': { description: Incorrect current password }
+  /auth/preferences:
+    put:
+      summary: Update email & deadline reminder preferences
+      responses:
+        '200': { description: Updated preferences }
+  /users:
+    get:
+      summary: List users (organizer only, paginated & searchable)
+      responses:
+        '200': { description: Paginated users }
+        '403': { description: Organizer role required }
+  /users/{id}:
+    get:
+      summary: Get user profile (email/role restricted to self or organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: User profile }
+    put:
+      summary: Update user profile
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+    delete:
+      summary: Delete user with cascading team/task/message/file cleanup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+  /users/avatar:
+    post:
+      summary: Upload user avatar image (magic-byte validated)
+      responses:
+        '200': { description: Avatar updated }
+  /teams:
+    get:
+      summary: List teams (public discovery; ?mine=true requires authentication)
+      responses:
+        '200': { description: Paginated teams without public email leaks }
+        '401': { description: Required when mine=true }
+    post:
+      summary: Create a team (promotes participant to leader)
+      responses:
+        '201': { description: Team created }
+  /teams/{id}:
+    get:
+      summary: Get team details (emails & joinRequests restricted to members/organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Team details }
+    put:
+      summary: Update team details (leader or organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Team updated }
+    delete:
+      summary: Delete team and cascade cleanup (leader or organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Team deleted }
+  /teams/{id}/leave:
+    post:
+      summary: Leave a team (blocks leader until leadership transferred)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Left team }
+  /teams/{id}/members/{userId}:
+    delete:
+      summary: Remove a non-leader member from team
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Member removed }
+  /teams/{id}/transfer:
+    post:
+      summary: Transfer team leadership to an existing member
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Leadership transferred }
+  /teams/{id}/join:
+    post:
+      summary: Request to join a team
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Join request sent }
+  /teams/{id}/requests/{userId}:
+    put:
+      summary: Accept or reject join request (atomic maxTeamSize check)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Request processed }
+  /teams/{id}/workspace:
+    put:
+      summary: Save workspace repo, docs, design folder, demo script, and roadmap
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Workspace saved }
+  /tasks:
+    get:
+      summary: List team tasks
+      responses:
+        '200': { description: Tasks }
+    post:
+      summary: Create a task
+      responses:
+        '201': { description: Task created }
+  /tasks/{id}:
+    put:
+      summary: Update task status, assignee, priority, dueDate, or subtasks
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+    delete:
+      summary: Delete a task (leader or organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+  /tasks/{id}/comments:
+    post:
+      summary: Post a comment on a team task
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Comment posted }
+  /events:
+    get:
+      summary: List hackathon events (paginated & searchable)
+      responses:
+        '200': { description: Events }
+    post:
+      summary: Create hackathon event (organizer)
+      responses:
+        '201': { description: Created }
+  /events/remind:
+    post:
+      summary: Trigger 24-hour submission deadline reminders (organizer)
+      responses:
+        '200': { description: Reminders processed }
+  /events/{id}:
+    get:
+      summary: Get event details and participating teams
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Event details }
+    put:
+      summary: Update event (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+    delete:
+      summary: Delete event (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+  /events/{id}/judges:
+    put:
+      summary: Assign judges to an event (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Judges assigned }
+  /events/{id}/publish-results:
+    put:
+      summary: Publish or unpublish event leaderboard results (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Results updated }
+  /events/{id}/register:
+    post:
+      summary: Register user for an event
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Registered }
+  /submissions:
+    get:
+      summary: List project submissions (paginated & searchable)
+      responses:
+        '200': { description: Submissions }
+    post:
+      summary: Submit a project before event deadline
+      responses:
+        '201': { description: Submitted }
+  /submissions/{id}:
+    get:
+      summary: Get submission by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Submission }
+    put:
+      summary: Update submission version before deadline
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+  /submissions/{id}/score:
+    put:
+      summary: Score submission (assigned judge or organizer; updates average)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Scored }
+        '403': { description: Unassigned judge forbidden }
+  /files/team/{teamId}:
+    get:
+      summary: List team shared files (paginated)
+      parameters:
+        - in: path
+          name: teamId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Files }
+    post:
+      summary: Upload validated team file (PNG/JPG/WEBP/PDF/PPT/PPTX)
+      parameters:
+        - in: path
+          name: teamId
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Uploaded }
+  /files/{id}/download:
+    get:
+      summary: Download team file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: File stream }
+  /files/{id}:
+    delete:
+      summary: Delete team file and stored asset
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+  /chat/{teamId}:
+    get:
+      summary: Get team channel messages (cursor paging via ?before=&limit=)
+      parameters:
+        - in: path
+          name: teamId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Messages }
+    post:
+      summary: Send message to team channel
+      parameters:
+        - in: path
+          name: teamId
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Sent }
+  /meetings:
+    post:
+      summary: Create live team meeting
+      responses:
+        '201': { description: Meeting created }
+  /meetings/team/{teamId}:
+    get:
+      summary: List meetings for a team
+      parameters:
+        - in: path
+          name: teamId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Meetings }
+  /meetings/{id}:
+    get:
+      summary: Get meeting details
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Meeting }
+    put:
+      summary: Update meeting notes or status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+  /meetings/{id}/token:
+    post:
+      summary: Generate short-lived LiveKit room token for team member
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Token or fallback notice }
+  /meetings/{id}/end:
+    put:
+      summary: End an active meeting (host, leader, or organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Meeting ended }
+  /notifications:
+    get:
+      summary: List authenticated user's notifications (paginated)
+      responses:
+        '200': { description: Notifications & unreadCount }
+  /notifications/unread-count:
+    get:
+      summary: Get unread notification count
+      responses:
+        '200': { description: Unread count }
+  /notifications/read-all:
+    put:
+      summary: Mark all notifications as read
+      responses:
+        '200': { description: Marked read }
+  /notifications/{id}/read:
+    put:
+      summary: Mark one notification as read
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Marked read }
+  /notifications/{id}:
+    delete:
+      summary: Delete a notification
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+  /github/status:
+    get:
+      summary: Check GitHub OAuth configuration and user link status
+      responses:
+        '200': { description: Status }
+  /github/oauth/start:
+    get:
+      summary: Initiate GitHub OAuth flow
+      responses:
+        '200': { description: Authorization URL }
+        '503': { description: OAuth not configured }
+  /github/oauth/callback:
+    get:
+      summary: GitHub OAuth callback
+      responses:
+        '302': { description: Redirect to profile }
+  /github/disconnect:
+    delete:
+      summary: Disconnect GitHub OAuth token from user profile
+      responses:
+        '200': { description: Disconnected }
+  /github/repos:
+    get:
+      summary: Get cached (5m) repo stats, branches, commits, PRs, and contributors
+      responses:
+        '200': { description: Repo details }
+  /ai/usage:
+    get:
+      summary: Get 24h AI quota usage
+      responses:
+        '200': { description: Usage summary }
+  /ai/chat:
+    post:
+      summary: Context-aware hackathon AI copilot
+      responses:
+        '200': { description: Reply }
+  /ai/ideas:
+    post:
+      summary: Generate 3 hackathon project ideas
+      responses:
+        '200': { description: Ideas }
+  /ai/plan-tasks:
+    post:
+      summary: Generate Kanban tasks for a team
+      responses:
+        '200': { description: Planned tasks }
+  /ai/match:
+    post:
+      summary: Match user skills to open teams
+      responses:
+        '200': { description: Matches }
+  /ai/review:
+    post:
+      summary: Pre-submission draft review
+      responses:
+        '200': { description: Review }
+  /ai/code-review:
+    post:
+      summary: Code quality and security suggestions
+      responses:
+        '200': { description: Code review }
+  /ai/analyzer:
+    post:
+      summary: Feasibility and risk analyzer
+      responses:
+        '200': { description: Analysis }
+  /ai/document:
+    post:
+      summary: Generate README or 3-minute pitch script
+      responses:
+        '200': { description: Markdown content }
+  /admin/stats:
+    get:
+      summary: Admin platform stats, 7-day activity histogram, AI & audit logs
+      responses:
+        '200': { description: Stats }
+  /admin/teams:
+    get:
+      summary: Admin teams moderation list
+      responses:
+        '200': { description: Teams }
+  /admin/audit-logs:
+    get:
+      summary: Admin moderation audit logs
+      responses:
+        '200': { description: Audit logs }
+  /admin/users/{id}/role:
+    put:
+      summary: Update user role (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Role updated }
+  /admin/users/{id}/suspend:
+    put:
+      summary: Suspend or restore a user account (organizer)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }

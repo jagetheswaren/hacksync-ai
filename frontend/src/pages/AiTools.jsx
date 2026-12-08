@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import api from '../api/client';
 import { AiSideTiles } from '../components/BauhausTiles';
 
@@ -7,6 +7,7 @@ const TABS = [
   { id: 'ideas', label: 'Ideas' },
   { id: 'match', label: 'Matcher' },
   { id: 'review', label: 'Reviewer' },
+  { id: 'code-review', label: 'Code Review' },
   { id: 'analyzer', label: 'Analyzer' },
   { id: 'docs', label: 'Docs' },
 ];
@@ -27,6 +28,19 @@ export default function AiTools() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [meta, setMeta] = useState(null);
+  const [usage, setUsage] = useState(null);
+
+  // Code Review
+  const [codeForm, setCodeForm] = useState({ language: 'JavaScript', context: '', code: '' });
+  const [codeReview, setCodeReview] = useState(null);
+
+  const loadUsage = () => {
+    api.get('/ai/usage').then((r) => setUsage(r.data)).catch(() => {});
+  };
+
+  useEffect(() => {
+    loadUsage();
+  }, []);
 
   // Chat
   const [chatInput, setChatInput] = useState('');
@@ -60,6 +74,7 @@ export default function AiTools() {
     try {
       const data = await fn();
       if (data) setMeta({ live: data.live, model: data.model, warning: data.warning });
+      loadUsage();
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'AI request failed.');
     } finally {
@@ -126,18 +141,34 @@ export default function AiTools() {
     });
   };
 
+  const runCodeReview = (e) => {
+    e.preventDefault();
+    runAction(async () => {
+      const { data } = await api.post('/ai/code-review', codeForm);
+      setCodeReview(data.review);
+      return data;
+    });
+  };
+
   return (
     <div className="animate-up">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <div className="cap">Powered by Gemini</div>
-          <h1 style={{ fontSize: 52, margin: '6px 0 20px' }}>AI tools</h1>
+          <h1 style={{ fontSize: 'clamp(36px, 5vw, 52px)', margin: '6px 0 20px' }}>AI tools</h1>
         </div>
-        {meta && (
-          <span className={`tag ${meta.live ? 'tag-filled' : 'tag-red'}`}>
-            {meta.live ? `Live: ${meta.model}` : `Fallback: ${meta.model}`}
-          </span>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {usage && (
+            <span className="tag">
+              Quota: {usage.usedToday}/{usage.dailyLimit} today
+            </span>
+          )}
+          {meta && (
+            <span className={`tag ${meta.live ? 'tag-filled' : 'tag-red'}`}>
+              {meta.live ? `Live: ${meta.model}` : `Fallback: ${meta.model}`}
+            </span>
+          )}
+        </div>
       </div>
 
       {meta?.warning && (
@@ -171,8 +202,8 @@ export default function AiTools() {
       </div>
 
       {tab === 'chat' && (
-        <div style={{ display: 'flex', gap: 36, alignItems: 'flex-start' }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: 500 }}>
+        <div className="ai-chat-layout">
+          <div style={{ flex: 1, width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', height: 'min(500px, 65vh)' }}>
             <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 22, paddingRight: 8 }}>
               {messages.map((m, i) =>
                 m.role === 'user' ? (
@@ -239,7 +270,7 @@ export default function AiTools() {
             </button>
           </form>
 
-          <div style={{ flex: 1, minWidth: 280 }}>
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
             {ideas.map((id, i) => (
               <div key={i} className="card" style={{ marginBottom: 12 }}>
                 <b>{String(i + 1).padStart(2, '0')} {id.title}</b>
@@ -262,8 +293,8 @@ export default function AiTools() {
 
       {tab === 'match' && (
         <div>
-          <form onSubmit={runMatcher} className="card" style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-            <input className="in" placeholder="Your skills (leave blank to use profile skills)" value={matchSkills} onChange={(e) => setMatchSkills(e.target.value)} />
+          <form onSubmit={runMatcher} className="card" style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+            <input className="in" style={{ flex: '1 1 220px', minWidth: 0 }} placeholder="Your skills (leave blank to use profile skills)" value={matchSkills} onChange={(e) => setMatchSkills(e.target.value)} />
             <button type="submit" disabled={busy} className="btn red">{busy ? 'Matching...' : 'Find best teams →'}</button>
           </form>
           <div className="grid-3">
@@ -295,6 +326,30 @@ export default function AiTools() {
               <p style={{ margin: '10px 0' }}>{review.summary}</p>
               <div className="cap">Missing Parts</div>
               <ul>{(review.missingParts || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'code-review' && (
+        <div className="grid-2">
+          <form onSubmit={runCodeReview} className="card">
+            <label className="cap">Language</label>
+            <input className="in" style={{ margin: '6px 0 14px' }} value={codeForm.language} onChange={(e) => setCodeForm({ ...codeForm, language: e.target.value })} />
+            <label className="cap">Context (optional)</label>
+            <input className="in" style={{ margin: '6px 0 14px' }} placeholder="e.g. Express auth middleware" value={codeForm.context} onChange={(e) => setCodeForm({ ...codeForm, context: e.target.value })} />
+            <label className="cap">Code snippet (max 2000 chars)</label>
+            <textarea className="in" required style={{ minHeight: 160, margin: '6px 0 14px', fontFamily: 'monospace', fontSize: 13 }} value={codeForm.code} onChange={(e) => setCodeForm({ ...codeForm, code: e.target.value })} />
+            <button type="submit" disabled={busy} className="btn red">{busy ? 'Reviewing code...' : 'Analyze code & security →'}</button>
+          </form>
+          {codeReview && (
+            <div className="card-dark">
+              <div className="cap" style={{ color: 'var(--accent-bright)' }}>Code Quality Rating: {codeReview.rating}/100</div>
+              <p style={{ margin: '10px 0' }}>{codeReview.summary}</p>
+              <div className="cap">Security Suggestions</div>
+              <ul>{(codeReview.securityIssues || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
+              <div className="cap">Improvements</div>
+              <ul>{(codeReview.improvements || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
             </div>
           )}
         </div>

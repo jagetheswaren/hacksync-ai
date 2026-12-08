@@ -1,10 +1,16 @@
 const Message = require('../models/Message');
 const Team = require('../models/Team');
+const { isValidObjectId, chatMessageSchema, firstZodMessage } = require('../utils/validation');
 
 exports.getMessages = async (req, res, next) => {
   try {
     const { teamId } = req.params;
-    const channel = req.query.channel || 'general';
+    if (!isValidObjectId(teamId)) {
+      return res.status(400).json({ message: 'Invalid team ID format.' });
+    }
+    const channel = ['general', 'backend', 'frontend', 'design'].includes(req.query.channel)
+      ? req.query.channel
+      : 'general';
     const team = await Team.findById(teamId);
     if (!team) return res.status(404).json({ message: 'Team not found.' });
 
@@ -13,13 +19,26 @@ exports.getMessages = async (req, res, next) => {
       return res.status(403).json({ message: 'Only team members can view team chat.' });
     }
 
-    const messages = await Message.find({ team: teamId, channel })
+    const rawLimit = Number(req.query.limit || 50);
+    const limit = Number.isInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 100 ? rawLimit : 50;
+    const filter = { team: teamId, channel };
+    if (req.query.before) {
+      const beforeDate = new Date(req.query.before);
+      if (!Number.isNaN(beforeDate.getTime())) {
+        filter.createdAt = { $lt: beforeDate };
+      }
+    }
+
+    const rows = await Message.find(filter)
       .populate('sender', 'name photo role')
       .populate('taskRef', 'title status')
-      .sort('createdAt')
-      .limit(100);
+      .sort('-createdAt')
+      .limit(limit + 1);
 
-    res.json({ messages });
+    const hasMore = rows.length > limit;
+    const messages = rows.slice(0, limit).reverse();
+
+    res.json({ messages, hasMore });
   } catch (err) {
     next(err);
   }
@@ -28,9 +47,15 @@ exports.getMessages = async (req, res, next) => {
 exports.sendMessage = async (req, res, next) => {
   try {
     const { teamId } = req.params;
-    const { text, channel = 'general', taskRef = null } = req.body;
-    if (!text?.trim()) return res.status(400).json({ message: 'Message text is required.' });
+    if (!isValidObjectId(teamId)) {
+      return res.status(400).json({ message: 'Invalid team ID format.' });
+    }
+    const parsed = chatMessageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error, 'Message text is required.') });
+    }
 
+    const { text, channel = 'general', taskRef = null } = parsed.data;
     const team = await Team.findById(teamId);
     if (!team) return res.status(404).json({ message: 'Team not found.' });
 

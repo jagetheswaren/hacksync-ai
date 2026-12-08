@@ -1,14 +1,30 @@
 const Submission = require('../models/Submission');
 const Team = require('../models/Team');
 const Event = require('../models/Event');
+const User = require('../models/User');
 const { uploadImageBuffer } = require('../config/cloudinary');
+const { IMAGE_TYPES, validateFileEntry } = require('../utils/fileValidation');
+const { notifyMany } = require('../services/notificationService');
+const { sendSubmissionConfirmationEmail, sendScorePublishedEmail } = require('../services/emailService');
+const {
+  isValidObjectId,
+  escapeRegex,
+  parsePagination,
+  createSubmissionSchema,
+  scoreSubmissionSchema,
+  firstZodMessage,
+} = require('../utils/validation');
 
 exports.createSubmission = async (req, res, next) => {
   try {
-    const { team: teamId, event: eventId, title, description, techStack, githubUrl, demoUrl } = req.body;
-    if (!teamId || !eventId || !title || !description || !githubUrl) {
-      return res.status(400).json({ message: 'Team, event, title, description, and GitHub URL are required.' });
+    const parsed = createSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: firstZodMessage(parsed.error, 'Team, event, title, description, and GitHub URL are required.'),
+      });
     }
+
+    const { team: teamId, event: eventId, title, description, techStack, githubUrl, demoUrl } = parsed.data;
 
     const team = await Team.findById(teamId);
     if (!team) return res.status(404).json({ message: 'Team not found.' });
@@ -27,6 +43,10 @@ exports.createSubmission = async (req, res, next) => {
     const images = [];
     if (Array.isArray(req.files) && req.files.length > 0) {
       for (const file of req.files) {
+        const check = validateFileEntry(file, IMAGE_TYPES);
+        if (!check.valid) {
+          return res.status(400).json({ message: check.message || 'Invalid screenshot image file.' });
+        }
         const uploaded = await uploadImageBuffer(file.buffer, file.mimetype, 'hacksync/submissions');
         images.push(uploaded.url);
       }
@@ -52,6 +72,28 @@ exports.createSubmission = async (req, res, next) => {
     const populated = await Submission.findById(submission._id)
       .populate('team', 'name')
       .populate('event', 'title');
+
+    await notifyMany({
+      io: req.app.get('io'),
+      userIds: team.members,
+      actorId: req.user._id,
+      type: 'submission_created',
+      title: 'Project submitted',
+      message: `${team.name} submitted "${submission.title}" to ${event.title}.`,
+      link: '/showcase',
+      resourceType: 'submission',
+      resourceId: submission._id,
+    });
+
+    const teamUsers = await User.find({ _id: { $in: team.members } }).select('name email notificationPreferences');
+    sendSubmissionConfirmationEmail({
+      members: teamUsers,
+      team,
+      event,
+      submission,
+      clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+    }).catch(() => {});
+
     res.status(201).json({ submission: populated });
   } catch (err) {
     next(err);
@@ -60,17 +102,41 @@ exports.createSubmission = async (req, res, next) => {
 
 exports.getSubmissions = async (req, res, next) => {
   try {
+    const { page, limit, skip, search } = parsePagination(req.query);
     const filter = {};
-    if (req.query.event) filter.event = req.query.event;
-    if (req.query.team) filter.team = req.query.team;
+    if (req.query.event) {
+      if (!isValidObjectId(req.query.event)) {
+        return res.status(400).json({ message: 'Invalid event ID format.' });
+      }
+      filter.event = req.query.event;
+    }
+    if (req.query.team) {
+      if (!isValidObjectId(req.query.team)) {
+        return res.status(400).json({ message: 'Invalid team ID format.' });
+      }
+      filter.team = req.query.team;
+    }
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [{ title: rx }, { description: rx }];
+    }
 
-    const submissions = await Submission.find(filter)
-      .populate('team', 'name members leader')
-      .populate('event', 'title theme submissionDeadline')
-      .populate('scoredBy', 'name role')
-      .sort('-score -submittedAt');
+    const [submissions, total] = await Promise.all([
+      Submission.find(filter)
+        .populate('team', 'name members leader')
+        .populate('event', 'title theme submissionDeadline judges resultsPublished status')
+        .populate('scoredBy', 'name role')
+        .populate('judgeScores.judge', 'name role')
+        .sort('-score -submittedAt')
+        .skip(skip)
+        .limit(limit),
+      Submission.countDocuments(filter),
+    ]);
 
-    res.json({ submissions });
+    res.json({
+      submissions,
+      pagination: { page, limit, total, hasMore: skip + submissions.length < total },
+    });
   } catch (err) {
     next(err);
   }
@@ -78,10 +144,14 @@ exports.getSubmissions = async (req, res, next) => {
 
 exports.getSubmissionById = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid submission ID format.' });
+    }
     const submission = await Submission.findById(req.params.id)
       .populate('team', 'name members leader')
-      .populate('event', 'title theme submissionDeadline')
-      .populate('scoredBy', 'name role');
+      .populate('event', 'title theme submissionDeadline judges resultsPublished status')
+      .populate('scoredBy', 'name role')
+      .populate('judgeScores.judge', 'name role');
     if (!submission) return res.status(404).json({ message: 'Submission not found.' });
     res.json({ submission });
   } catch (err) {
@@ -89,28 +159,162 @@ exports.getSubmissionById = async (req, res, next) => {
   }
 };
 
-exports.scoreSubmission = async (req, res, next) => {
+exports.updateSubmission = async (req, res, next) => {
   try {
-    const { score, criteriaScores, feedback } = req.body;
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid submission ID format.' });
+    }
     const submission = await Submission.findById(req.params.id);
     if (!submission) return res.status(404).json({ message: 'Submission not found.' });
 
-    if (criteriaScores) {
-      const { innovation = 0, technical = 0, design = 0, impact = 0 } = criteriaScores;
-      submission.criteriaScores = { innovation, technical, design, impact };
-      submission.score = Number(innovation) + Number(technical) + Number(design) + Number(impact);
-    } else if (score !== undefined) {
-      submission.score = Number(score);
+    const team = await Team.findById(submission.team);
+    if (!team) return res.status(404).json({ message: 'Team not found.' });
+    if (String(team.leader) !== String(req.user._id) && req.user.role !== 'organizer') {
+      return res.status(403).json({ message: 'Only the team leader can update the project submission.' });
     }
 
-    if (feedback !== undefined) submission.feedback = String(feedback).trim();
+    const event = await Event.findById(submission.event);
+    if (event && new Date() > new Date(event.submissionDeadline)) {
+      return res.status(400).json({ message: 'Submission deadline has passed for this event.' });
+    }
+
+    const parsed = createSubmissionSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error) });
+    }
+
+    const { title, description, techStack, githubUrl, demoUrl } = parsed.data;
+    if (title !== undefined) submission.title = title;
+    if (description !== undefined) submission.description = description;
+    if (githubUrl !== undefined) submission.githubUrl = githubUrl;
+    if (demoUrl !== undefined) submission.demoUrl = demoUrl;
+    if (techStack !== undefined) {
+      submission.techStack = Array.isArray(techStack)
+        ? techStack
+        : String(techStack).split(',').map((s) => s.trim()).filter(Boolean);
+    }
+
+    if (Array.isArray(req.files) && req.files.length > 0) {
+      const uploadedImages = [];
+      for (const file of req.files) {
+        const check = validateFileEntry(file, IMAGE_TYPES);
+        if (!check.valid) {
+          return res.status(400).json({ message: check.message || 'Invalid screenshot image file.' });
+        }
+        const uploaded = await uploadImageBuffer(file.buffer, file.mimetype, 'hacksync/submissions');
+        uploadedImages.push(uploaded.url);
+      }
+      submission.images = uploadedImages;
+    }
+
+    submission.version = (submission.version || 1) + 1;
+    submission.submittedAt = new Date();
+    await submission.save();
+
+    const populated = await Submission.findById(submission._id)
+      .populate('team', 'name')
+      .populate('event', 'title');
+    res.json({ submission: populated });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.scoreSubmission = async (req, res, next) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid submission ID format.' });
+    }
+
+    const parsed = scoreSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error, 'Invalid score payload.') });
+    }
+
+    const { score, criteriaScores, feedback } = parsed.data;
+    const submission = await Submission.findById(req.params.id);
+    if (!submission) return res.status(404).json({ message: 'Submission not found.' });
+
+    const event = await Event.findById(submission.event).select('judges title');
+    if (req.user.role === 'judge') {
+      const assigned = (event?.judges || []).some((j) => String(j) === String(req.user._id));
+      if (!assigned) {
+        return res.status(403).json({
+          message: 'Access denied. You are not assigned as a judge for this event.',
+        });
+      }
+    }
+
+    if (criteriaScores) {
+      const { innovation, technical, design, impact } = criteriaScores;
+      const total = innovation + technical + design + impact;
+      const entry = {
+        judge: req.user._id,
+        criteriaScores: { innovation, technical, design, impact },
+        total,
+        feedback: feedback || '',
+        scoredAt: new Date(),
+      };
+
+      const existingIdx = (submission.judgeScores || []).findIndex(
+        (j) => String(j.judge) === String(req.user._id)
+      );
+      if (existingIdx >= 0) {
+        submission.judgeScores[existingIdx] = entry;
+      } else {
+        submission.judgeScores.push(entry);
+      }
+
+      const count = submission.judgeScores.length;
+      const avgTotal = Math.round(
+        submission.judgeScores.reduce((acc, item) => acc + Number(item.total || 0), 0) / count
+      );
+      submission.criteriaScores = {
+        innovation: Math.round(submission.judgeScores.reduce((a, i) => a + i.criteriaScores.innovation, 0) / count),
+        technical: Math.round(submission.judgeScores.reduce((a, i) => a + i.criteriaScores.technical, 0) / count),
+        design: Math.round(submission.judgeScores.reduce((a, i) => a + i.criteriaScores.design, 0) / count),
+        impact: Math.round(submission.judgeScores.reduce((a, i) => a + i.criteriaScores.impact, 0) / count),
+      };
+      submission.score = avgTotal;
+    } else if (score !== undefined) {
+      submission.score = score;
+    }
+
+    if (feedback !== undefined) submission.feedback = feedback;
     submission.scoredBy = req.user._id;
     await submission.save();
 
     const populated = await Submission.findById(submission._id)
       .populate('team', 'name')
       .populate('event', 'title')
-      .populate('scoredBy', 'name role');
+      .populate('scoredBy', 'name role')
+      .populate('judgeScores.judge', 'name role');
+
+    const teamDoc = await Team.findById(submission.team).select('leader members');
+    if (teamDoc) {
+      await notifyMany({
+        io: req.app.get('io'),
+        userIds: [teamDoc.leader, ...(teamDoc.members || [])],
+        actorId: req.user._id,
+        type: 'submission_scored',
+        title: 'Submission scored',
+        message: `"${submission.title}" received a score of ${submission.score}/100.`,
+        link: '/showcase',
+        resourceType: 'submission',
+        resourceId: submission._id,
+      });
+
+      const scoreRecipients = await User.find({
+        _id: { $in: [teamDoc.leader, ...(teamDoc.members || [])] },
+      }).select('name email notificationPreferences');
+      sendScorePublishedEmail({
+        members: scoreRecipients,
+        team: teamDoc,
+        submission: populated,
+        clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+      }).catch(() => {});
+    }
+
     res.json({ submission: populated });
   } catch (err) {
     next(err);

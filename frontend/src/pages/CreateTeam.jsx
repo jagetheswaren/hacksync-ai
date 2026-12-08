@@ -41,7 +41,7 @@ export default function CreateTeam() {
   return (
     <div className="animate-up">
       <div className="cap">New</div>
-      <h1 style={{ fontSize: 52, margin: '6px 0 26px' }}>Create team</h1>
+      <h1 style={{ fontSize: 'clamp(34px, 5vw, 52px)', margin: '6px 0 26px' }}>Create team</h1>
 
       <div style={{ display: 'flex', gap: 56, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <form onSubmit={handleSubmit} style={{ width: 560, maxWidth: '100%' }}>
@@ -87,7 +87,7 @@ export default function CreateTeam() {
           <button type="submit" className="btn red">Create team →</button>
         </form>
 
-        <div style={{ width: 260 }}>
+        <div style={{ width: 'min(260px, 100%)' }}>
           <CreateTeamTileGrid />
           <div style={{ fontSize: 14, color: 'var(--ink-soft)', marginTop: 16, lineHeight: 1.5 }}>
             You become the Team Leader and can accept join requests.

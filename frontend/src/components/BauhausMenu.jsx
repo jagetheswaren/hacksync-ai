@@ -4,6 +4,7 @@ import { getSavedBackendUrl, isStaticDemoMode, setSavedBackendUrl } from '../api
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { BauhausLogo } from './BauhausTiles';
+import NotificationBell from './NotificationBell';
 import StaggeredMenu from './StaggeredMenu';
 
 export default function BauhausMenu({ primaryTeamId }) {
@@ -60,7 +61,6 @@ export default function BauhausMenu({ primaryTeamId }) {
         { label: 'Home', link: '/' },
         { label: 'Events', link: '/events' },
         { label: 'Showcase', link: '/showcase' },
-        { label: 'Teams', link: '/teams' },
         { label: 'Login', link: '/login' },
         { label: 'Register', link: '/register' },
       ];
@@ -87,6 +87,8 @@ export default function BauhausMenu({ primaryTeamId }) {
       ) : (
         <Link to="/login" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Login</Link>
       )}
+
+      <NotificationBell />
 
       <button
         type="button"

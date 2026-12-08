@@ -22,58 +22,113 @@ export default function TaskBoard() {
   const [tasks, setTasks] = useState([]);
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [newTitle, setNewTitle] = useState('');
-  const [newPriority, setNewPriority] = useState('medium');
+  const [search, setSearch] = useState('');
+  const [newTask, setNewTask] = useState({ title: '', description: '', priority: 'medium', assignedTo: '', dueDate: '' });
   const [showNew, setShowNew] = useState(false);
   const [aiDesc, setAiDesc] = useState('');
   const [showAi, setShowAi] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [newSubtask, setNewSubtask] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api.get(`/teams/${id}`), api.get(`/tasks?team=${id}`)]).then(([tRes, tasksRes]) => {
-      setTeam(tRes.data.team);
-      const list = tasksRes.data.tasks || [];
-      setTasks(list);
-      if (list[0]) setSelected(list[0]);
-    });
+    Promise.all([api.get(`/teams/${id}`), api.get(`/tasks?team=${id}`)])
+      .then(([tRes, tasksRes]) => {
+        setTeam(tRes.data.team);
+        const list = tasksRes.data.tasks || [];
+        setTasks(list);
+        if (list[0]) setSelected(list[0]);
+      })
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load task board.'));
   }, [id]);
+
+  const syncTask = (updated) => {
+    setTasks((prev) => prev.map((t) => (t._id === updated._id ? updated : t)));
+    if (selected?._id === updated._id) setSelected(updated);
+  };
 
   const addTask = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
-    const { data } = await api.post('/tasks', { title: newTitle, priority: newPriority, team: id });
-    setTasks((prev) => [data.task, ...prev]);
-    setSelected(data.task);
-    setNewTitle('');
-    setShowNew(false);
+    if (!newTask.title.trim()) return;
+    setError('');
+    try {
+      const payload = {
+        title: newTask.title,
+        description: newTask.description,
+        priority: newTask.priority,
+        team: id,
+        ...(newTask.assignedTo ? { assignedTo: newTask.assignedTo } : {}),
+        ...(newTask.dueDate ? { dueDate: new Date(newTask.dueDate).toISOString() } : {}),
+      };
+      const { data } = await api.post('/tasks', payload);
+      setTasks((prev) => [data.task, ...prev]);
+      setSelected(data.task);
+      setNewTask({ title: '', description: '', priority: 'medium', assignedTo: '', dueDate: '' });
+      setShowNew(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not create task.');
+    }
   };
 
-  const moveTask = async (taskId, status) => {
-    const { data } = await api.put(`/tasks/${taskId}`, { status });
-    setTasks((prev) => prev.map((t) => (t._id === taskId ? data.task : t)));
-    if (selected?._id === taskId) setSelected(data.task);
+  const updateTaskFields = async (taskId, patch) => {
+    setError('');
+    try {
+      const { data } = await api.put(`/tasks/${taskId}`, patch);
+      syncTask(data.task);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not update task.');
+    }
   };
 
   const toggleSubtask = async (task, idx) => {
-    const nextSubs = (task.subtasks || []).map((s, i) => (i === idx ? { ...s, done: !s.done } : s));
-    const { data } = await api.put(`/tasks/${task._id}`, { subtasks: nextSubs });
-    setTasks((prev) => prev.map((t) => (t._id === task._id ? data.task : t)));
-    setSelected(data.task);
+    const nextSubs = (task.subtasks || []).map((s, i) => (i === idx ? { title: s.title, done: !s.done } : { title: s.title, done: s.done }));
+    await updateTaskFields(task._id, { subtasks: nextSubs });
+  };
+
+  const addSubtask = async (e) => {
+    e.preventDefault();
+    if (!selected || !newSubtask.trim()) return;
+    const nextSubs = [
+      ...(selected.subtasks || []).map((s) => ({ title: s.title, done: Boolean(s.done) })),
+      { title: newSubtask.trim(), done: false },
+    ];
+    await updateTaskFields(selected._id, { subtasks: nextSubs });
+    setNewSubtask('');
+  };
+
+  const addComment = async (e) => {
+    e.preventDefault();
+    if (!selected || !commentText.trim()) return;
+    setError('');
+    try {
+      const { data } = await api.post(`/tasks/${selected._id}/comments`, { text: commentText });
+      syncTask(data.task);
+      setCommentText('');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not add comment.');
+    }
   };
 
   const deleteTask = async (taskId) => {
-    await api.delete(`/tasks/${taskId}`);
-    setTasks((prev) => {
-      const next = prev.filter((t) => t._id !== taskId);
-      if (selected?._id === taskId) setSelected(next[0] || null);
-      return next;
-    });
+    setError('');
+    try {
+      await api.delete(`/tasks/${taskId}`);
+      setTasks((prev) => {
+        const next = prev.filter((t) => t._id !== taskId);
+        if (selected?._id === taskId) setSelected(next[0] || null);
+        return next;
+      });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not delete task.');
+    }
   };
 
   const runAiPlanner = async (e) => {
     e.preventDefault();
     if (!aiDesc.trim()) return;
     setAiBusy(true);
+    setError('');
     try {
       const { data } = await api.post('/ai/plan-tasks', { teamId: id, projectDescription: aiDesc });
       const added = data.tasks || [];
@@ -81,6 +136,8 @@ export default function TaskBoard() {
       if (added[0]) setSelected(added[0]);
       setAiDesc('');
       setShowAi(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'AI task planning failed.');
     } finally {
       setAiBusy(false);
     }
@@ -91,8 +148,15 @@ export default function TaskBoard() {
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
 
   const visibleTasks = tasks.filter((t) => {
-    if (filter === 'high') return t.priority === 'high';
-    if (filter === 'mine') return String(t.assignedTo?._id) === String(user?._id);
+    if (filter === 'high' && t.priority !== 'high') return false;
+    if (filter === 'mine' && String(t.assignedTo?._id) !== String(user?._id)) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return (
+        t.title.toLowerCase().includes(q) ||
+        (t.description || '').toLowerCase().includes(q)
+      );
+    }
     return true;
   });
 
@@ -101,23 +165,37 @@ export default function TaskBoard() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
         <div>
           <Link to={`/teams/${id}`} className="cap">{team?.name || 'Team'}</Link>
-          <h1 style={{ fontSize: 52, marginTop: 4 }}>Team tasks</h1>
+          <h1 style={{ fontSize: 'clamp(34px, 5vw, 52px)', marginTop: 4 }}>Team tasks</h1>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" onClick={() => setShowNew((s) => !s)} className="btn">+ New task</button>
           <button type="button" onClick={() => setShowAi((s) => !s)} className="btn red">AI plan tasks →</button>
         </div>
       </div>
 
+      {error && <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 16 }}>{error}</div>}
+
       {showNew && (
-        <form onSubmit={addTask} className="card" style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
-          <input className="in" placeholder="New task title..." value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-          <select className="in" style={{ width: 140 }} value={newPriority} onChange={(e) => setNewPriority(e.target.value)}>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
-          <button type="submit" className="btn red">Add</button>
+        <form onSubmit={addTask} className="card" style={{ marginBottom: 18 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+            <input className="in" style={{ flex: '2 1 200px', minWidth: 0 }} required placeholder="New task title..." value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} />
+            <select aria-label="Priority" className="in" style={{ flex: '1 1 120px', minWidth: 0 }} value={newTask.priority} onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })}>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+            <select aria-label="Assignee" className="in" style={{ flex: '1 1 150px', minWidth: 0 }} value={newTask.assignedTo} onChange={(e) => setNewTask({ ...newTask, assignedTo: e.target.value })}>
+              <option value="">Unassigned</option>
+              {(team?.members || []).map((m) => (
+                <option key={m._id} value={m._id}>{m.name}</option>
+              ))}
+            </select>
+            <input type="date" aria-label="Due date" className="in" style={{ flex: '1 1 140px', minWidth: 0 }} value={newTask.dueDate} onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })} />
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <input className="in" style={{ flex: '1 1 200px', minWidth: 0 }} placeholder="Task description (optional)" value={newTask.description} onChange={(e) => setNewTask({ ...newTask, description: e.target.value })} />
+            <button type="submit" className="btn red">Add Task</button>
+          </div>
         </form>
       )}
 
@@ -129,8 +207,8 @@ export default function TaskBoard() {
         </form>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 336px', gap: 32, alignItems: 'start' }}>
-        <div>
+      <div className="grid-board">
+        <div style={{ minWidth: 0 }}>
           <div style={{ marginBottom: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
               <span className="cap">Progress</span>
@@ -139,7 +217,7 @@ export default function TaskBoard() {
             <div style={{ height: 12, border: '2px solid var(--border)' }}>
               <div className="bar" style={{ width: `${pct}%`, height: '100%', background: '#E0322D' }} />
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
               {['all', 'mine', 'high'].map((f) => (
                 <button
                   key={f}
@@ -156,6 +234,14 @@ export default function TaskBoard() {
                   {f === 'all' ? 'All' : f === 'mine' ? 'Mine' : 'High priority'}
                 </button>
               ))}
+              <input
+                className="in"
+                aria-label="Search tasks"
+                style={{ width: 'min(220px, 100%)', flex: '1 1 160px', minHeight: 36, margin: 0 }}
+                placeholder="Search tasks..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
           </div>
 
@@ -185,7 +271,7 @@ export default function TaskBoard() {
                           }}
                         >
                           <div>{t.title}</div>
-                          <div style={{ marginTop: 8 }}>
+                          <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                             <span
                               className="tag"
                               style={
@@ -199,6 +285,7 @@ export default function TaskBoard() {
                               {t.priority}
                             </span>
                             {t.assignedTo?.name && <span style={{ fontSize: 12 }}>{t.assignedTo.name.split(' ')[0]}</span>}
+                            {t.dueDate && <span style={{ fontSize: 11, opacity: 0.75 }}>{new Date(t.dueDate).toLocaleDateString()}</span>}
                           </div>
                         </div>
                       );
@@ -210,19 +297,44 @@ export default function TaskBoard() {
           </div>
         </div>
 
-        {/* Task Detail Panel matching Page 16 */}
+        {/* Task Detail Panel */}
         <div className="card" style={{ padding: 22, minHeight: 420 }}>
           {selected ? (
             <>
               <div className="cap">Task detail</div>
-              <div style={{ fontSize: 26, fontWeight: 600, margin: '8px 0 10px', lineHeight: 1.15 }}>{selected.title}</div>
-              <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-soft)' }}>
+              <div style={{ fontSize: 24, fontWeight: 600, margin: '8px 0 10px', lineHeight: 1.15 }}>{selected.title}</div>
+              <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-soft)', marginBottom: 14 }}>
                 {selected.description || 'No description provided.'}
               </div>
 
-              <div style={{ display: 'flex', gap: 18, margin: '16px 0', fontSize: 13 }}>
-                <div><span className="cap">Assignee</span><br />{selected.assignedTo?.name || 'Unassigned'}</div>
-                <div><span className="cap">Priority</span><br />{selected.priority}</div>
+              <div className="grid-2" style={{ gap: 10, marginBottom: 14 }}>
+                <div>
+                  <label className="cap">Assignee</label>
+                  <select
+                    className="in"
+                    style={{ minHeight: 38, marginTop: 4 }}
+                    value={selected.assignedTo?._id || ''}
+                    onChange={(e) => updateTaskFields(selected._id, { assignedTo: e.target.value || null })}
+                  >
+                    <option value="">Unassigned</option>
+                    {(team?.members || []).map((m) => (
+                      <option key={m._id} value={m._id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="cap">Priority</label>
+                  <select
+                    className="in"
+                    style={{ minHeight: 38, marginTop: 4 }}
+                    value={selected.priority}
+                    onChange={(e) => updateTaskFields(selected._id, { priority: e.target.value })}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
               </div>
 
               <div className="cap" style={{ marginBottom: 8 }}>Status</div>
@@ -231,7 +343,7 @@ export default function TaskBoard() {
                   <button
                     key={c.key}
                     type="button"
-                    onClick={() => moveTask(selected._id, c.key)}
+                    onClick={() => updateTaskFields(selected._id, { status: c.key })}
                     className="tag"
                     style={{
                       padding: '6px 10px',
@@ -245,21 +357,36 @@ export default function TaskBoard() {
                 ))}
               </div>
 
-              {(selected.subtasks || []).length > 0 && (
-                <>
-                  <div className="cap" style={{ marginBottom: 8 }}>Checklist</div>
-                  <div style={{ fontSize: 14, lineHeight: 1.9, marginBottom: 14 }}>
-                    {selected.subtasks.map((s, i) => (
-                      <div key={i} onClick={() => toggleSubtask(selected, i)} style={{ cursor: 'pointer' }}>
-                        {s.done ? <s>{s.title}</s> : s.title}
-                      </div>
-                    ))}
+              <div className="cap" style={{ marginBottom: 8 }}>Checklist ({selected.subtasks?.length || 0})</div>
+              <div style={{ fontSize: 14, lineHeight: 1.9, marginBottom: 10 }}>
+                {(selected.subtasks || []).map((s, i) => (
+                  <div key={i} onClick={() => toggleSubtask(selected, i)} style={{ cursor: 'pointer' }}>
+                    {s.done ? <s>✓ {s.title}</s> : `□ ${s.title}`}
                   </div>
-                </>
-              )}
+                ))}
+              </div>
+              <form onSubmit={addSubtask} style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+                <input className="in" style={{ minHeight: 36 }} placeholder="Add subtask..." value={newSubtask} onChange={(e) => setNewSubtask(e.target.value)} />
+                <button type="submit" className="btn btn-outline btn-sm">Add</button>
+              </form>
+
+              <div style={{ borderTop: '1px solid var(--divider)', paddingTop: 12, marginBottom: 14 }}>
+                <div className="cap" style={{ marginBottom: 8 }}>Comments ({selected.comments?.length || 0})</div>
+                <div style={{ maxHeight: 140, overflowY: 'auto', marginBottom: 8, fontSize: 13 }}>
+                  {(selected.comments || []).map((c, i) => (
+                    <div key={c._id || i} style={{ marginBottom: 6 }}>
+                      <b>{c.user?.name || 'Member'}:</b> {c.text}
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={addComment} style={{ display: 'flex', gap: 6 }}>
+                  <input className="in" style={{ minHeight: 36 }} placeholder="Write a comment..." value={commentText} onChange={(e) => setCommentText(e.target.value)} />
+                  <button type="submit" className="btn btn-sm">Post</button>
+                </form>
+              </div>
 
               {isLeader && (
-                <button type="button" onClick={() => deleteTask(selected._id)} className="btn o btn-sm" style={{ marginTop: 12 }}>
+                <button type="button" onClick={() => deleteTask(selected._id)} className="btn o btn-sm">
                   Delete task
                 </button>
               )}

@@ -75,17 +75,19 @@ Powered via `@google/genai` (`v1beta` with automatic model failover and determin
 | Module | Endpoints |
 |---|---|
 | **Health** | `GET /api/health` |
-| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
-| **Users** | `GET /api/users` *(organizer)*, `POST /api/users/avatar`, `GET /api/users/:id`, `PUT /api/users/:id`, `DELETE /api/users/:id` |
-| **Teams** | `GET /api/teams`, `POST /api/teams`, `GET /api/teams/:id`, `POST /api/teams/:id/join`, `PUT /api/teams/:id/requests/:userId`, `PUT /api/teams/:id/workspace` |
-| **Tasks** | `GET /api/tasks?team=ID`, `POST /api/tasks`, `PUT /api/tasks/:id`, `DELETE /api/tasks/:id` |
-| **Events** | `GET /api/events`, `GET /api/events/:id`, `POST/PUT/DELETE /api/events/:id` *(organizer)*, `POST /api/events/:id/register` |
-| **Submissions** | `GET /api/submissions`, `GET /api/submissions/:id`, `POST /api/submissions`, `PUT /api/submissions/:id/score` *(organizer/judge)* |
-| **Files** | `POST /api/files/upload`, `GET /api/files/team/:teamId`, `POST /api/files/team/:teamId`, `GET /api/files/:id/download`, `DELETE /api/files/:id` |
+| **Auth** | `POST /api/auth/register`, `login`, `logout`, `GET /api/auth/me`, `POST /api/auth/verify-email/:token`, `resend-verification`, `forgot`, `reset/:token`, `PUT /api/auth/password`, `preferences` |
+| **Users** | `GET /api/users` *(organizer)*, `POST /api/users/avatar`, `GET/PUT/DELETE /api/users/:id` |
+| **Teams** | `GET /api/teams` *(?mine=true auth)*, `POST /api/teams`, `GET/PUT/DELETE /api/teams/:id`, `POST /api/teams/:id/leave`, `transfer`, `join`, `DELETE /api/teams/:id/members/:userId`, `PUT /api/teams/:id/requests/:userId`, `workspace` |
+| **Tasks** | `GET /api/tasks?team=ID`, `POST/PUT/DELETE /api/tasks/:id`, `POST /api/tasks/:id/comments` |
+| **Events** | `GET /api/events`, `POST /api/events/remind`, `GET/PUT/DELETE /api/events/:id`, `PUT /api/events/:id/judges`, `publish-results`, `POST /api/events/:id/register` |
+| **Submissions** | `GET /api/submissions`, `GET/PUT /api/submissions/:id`, `POST /api/submissions`, `PUT /api/submissions/:id/score` *(assigned judge/organizer)* |
+| **Files** | `POST /api/files/upload`, `GET/POST /api/files/team/:teamId`, `GET /api/files/:id/download`, `DELETE /api/files/:id` |
 | **Chat** | `GET /api/chat/:teamId`, `POST /api/chat/:teamId` |
-| **Meetings** | `POST /api/meetings`, `GET /api/meetings/team/:teamId`, `POST /api/meetings/:id/token`, `GET /api/meetings/:id`, `PUT /api/meetings/:id` |
-| **AI** | `POST /api/ai/chat`, `/ideas`, `/plan-tasks`, `/match`, `/review`, `/analyzer`, `/document` |
-| **GitHub / Admin / Notifications** | `GET /api/github/repos`, `GET /api/admin/stats`, `GET /api/notifications`, `PUT /api/notifications/:id/read` |
+| **Meetings** | `POST /api/meetings`, `GET /api/meetings/team/:teamId`, `POST /api/meetings/:id/token`, `PUT /api/meetings/:id/end`, `GET/PUT /api/meetings/:id` |
+| **AI** | `GET /api/ai/usage`, `POST /api/ai/chat`, `/ideas`, `/plan-tasks`, `/match`, `/review`, `/code-review`, `/analyzer`, `/document` |
+| **GitHub / Admin / Notifications** | `GET /api/github/status`, `oauth/start`, `oauth/callback`, `DELETE /api/github/disconnect`, `GET /api/github/repos`, `GET /api/admin/stats`, `teams`, `audit-logs`, `PUT /api/admin/users/:id/role`, `suspend`, `GET/PUT/DELETE /api/notifications` |
+
+Full OpenAPI specification: [`docs/openapi.yaml`](./docs/openapi.yaml). Deployment guide: [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 
 ---
 
@@ -106,10 +108,18 @@ npm run dev
 
 Configure `backend/.env` with your own credentials (never commit `.env`):
 - `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`
-- `GEMINI_API_KEY` (Google AI Studio)
+- `GEMINI_API_KEY`, `AI_DAILY_QUOTA` (Google AI Studio)
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
-- `GITHUB_TOKEN`, `RESEND_API_KEY` *(optional)*
+- `GITHUB_TOKEN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL` *(optional)*
+- `RESEND_API_KEY`, `RESEND_FROM` *(for verification, password reset & notifications)*
+- `SENTRY_DSN` *(optional backend error monitoring)*
+
+### 3-Minute Demo Script
+1. **Auth & Profile:** Register or log in -> check email verification status & change password in Profile.
+2. **Teams & Notifications:** Create/edit a team -> receive join request in real-time Notification Bell -> accept member.
+3. **Collaboration & GitHub:** Plan Kanban tasks via Gemini AI -> draw on persistent whiteboard -> inspect linked GitHub repo stats & commits.
+4. **LiveKit & Submission:** Start a live meeting with slide sync -> submit project before deadline -> score as assigned judge -> view live Showcase leaderboard.
 
 ### 2. Frontend
 ```bash
@@ -148,7 +158,30 @@ Open `http://localhost:5173`.
 │       ├── api/       # Axios client (withCredentials: true)
 │       ├── components/# BauhausMenu, BauhausTiles, DocumentViewer, Layout
 │       ├── context/   # AuthContext, ThemeContext
-│       ├── pages/     # Home, Login, Register, Dashboard, Teams, TaskBoard, TeamChat, TeamFiles, Meetings, LiveMeeting, AiTools, Admin*, Judge*, Showcase
+│       ├── pages/     # Home, Login, Register, Dashboard, Teams, TaskBoard, TeamChat, TeamFiles, Meetings, LiveMeeting, AiTools, Admin*, Judge*, Showcase, Forgot/Reset/Verify
 │       └── routes/    # ProtectedRoute, RoleRoute
-└── docs/              # GitHub Pages launch site & interactive Bauhaus UI showcase
+└── docs/              # OpenAPI spec (openapi.yaml), DEPLOYMENT.md & GitHub Pages UI showcase
 ```
+
+---
+
+## Testing Commands
+
+```bash
+# Backend integration & security tests (8 suites, 50 tests, isolated mongodb-memory-server)
+cd backend && npm ci && npm test
+
+# Frontend unit & workflow component tests (Vitest + Testing Library, 12 tests)
+cd frontend && npm ci && npm test
+
+# Production bundle & GitHub Pages build verification
+cd frontend && npm run build
+```
+
+---
+
+## Production Deployment, Security Notes & Known Limitations
+
+- **GitHub Pages vs. Full-Stack Production Hosting:** GitHub Pages (`https://jagetheswaren.github.io/hacksync-ai/`) serves a static bundle and uses an interactive demo adapter unless pointed at a live backend via **Demo · Connect API**. Full-stack production persistence requires deploying [`backend/`](./backend) (`render.yaml`) and [`frontend/`](./frontend) (`frontend/vercel.json`) with MongoDB Atlas per [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
+- **Security Controls:** HttpOnly JWT cookies (`SameSite=lax` locally, `SameSite=none; Secure` in production), `trust proxy` enabled for reverse proxies, Origin/Referer CSRF check in production, per-user AI quota, magic-byte upload validation, AES-256-GCM encrypted GitHub tokens, SHA-256 single-use expiring email/reset tokens, and Socket.IO room/presenter verification.
+- **Third-Party Key Dependencies:** Email delivery (**Resend**), GitHub account linking/authenticated repo stats (**GitHub OAuth / Token**), and **Sentry** error reporting require their respective environment variables; without them, affected endpoints fail safely or log skipped/unconfigured status. LiveKit multi-user SFU room connection was verified; full two-device webcam/audio transmission requires physical multi-device browser verification.

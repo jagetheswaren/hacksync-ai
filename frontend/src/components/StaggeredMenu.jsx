@@ -67,6 +67,7 @@ export const StaggeredMenu = ({
       gsap.set(plusV, { transformOrigin: '50% 50%', rotate: 90 });
       gsap.set(icon, { rotate: 0, transformOrigin: '50% 50%' });
       gsap.set(textInner, { yPercent: 0 });
+      panel.inert = true;
       if (toggleBtnRef.current) gsap.set(toggleBtnRef.current, { color: menuButtonColor });
     });
     return () => ctx.revert();
@@ -172,8 +173,19 @@ export const StaggeredMenu = ({
     return tl;
   }, [position]);
 
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const playOpen = useCallback(() => {
     if (busyRef.current) return;
+    if (prefersReducedMotion()) {
+      const panel = panelRef.current;
+      const layers = preLayerElsRef.current;
+      if (panel) gsap.set([panel, ...layers], { xPercent: 0 });
+      return;
+    }
     busyRef.current = true;
     const tl = buildOpenTimeline();
     if (tl) {
@@ -197,6 +209,11 @@ export const StaggeredMenu = ({
     const all = [...layers, panel];
     closeTweenRef.current?.kill();
     const offscreen = position === 'left' ? -100 : 100;
+    if (prefersReducedMotion()) {
+      gsap.set(all, { xPercent: offscreen });
+      busyRef.current = false;
+      return;
+    }
     closeTweenRef.current = gsap.to(all, {
       xPercent: offscreen,
       duration: 0.32,
@@ -274,50 +291,90 @@ export const StaggeredMenu = ({
     });
   }, []);
 
+  const closeMenu = useCallback(
+    (restoreFocus = true) => {
+      if (openRef.current) {
+        if (panelRef.current?.contains(document.activeElement)) {
+          if (restoreFocus) {
+            toggleBtnRef.current?.focus();
+          } else if (typeof document.activeElement?.blur === 'function') {
+            document.activeElement.blur();
+          }
+        }
+        if (panelRef.current) {
+          panelRef.current.inert = true;
+        }
+        openRef.current = false;
+        setOpen(false);
+        onMenuClose?.();
+        playClose();
+        animateIcon(false);
+        animateColor(false);
+        animateText(false);
+        if (restoreFocus && toggleBtnRef.current && document.activeElement !== toggleBtnRef.current) {
+          toggleBtnRef.current.focus();
+        }
+      }
+    },
+    [playClose, animateIcon, animateColor, animateText, onMenuClose]
+  );
+
   const toggleMenu = useCallback(() => {
     const target = !openRef.current;
-    openRef.current = target;
-    setOpen(target);
-    if (target) {
-      onMenuOpen?.();
-      playOpen();
-    } else {
-      onMenuClose?.();
-      playClose();
+    if (!target) {
+      closeMenu(true);
+      return;
     }
-    animateIcon(target);
-    animateColor(target);
-    animateText(target);
-  }, [playOpen, playClose, animateIcon, animateColor, animateText, onMenuOpen, onMenuClose]);
-
-  const closeMenu = useCallback(() => {
-    if (openRef.current) {
-      openRef.current = false;
-      setOpen(false);
-      onMenuClose?.();
-      playClose();
-      animateIcon(false);
-      animateColor(false);
-      animateText(false);
+    if (panelRef.current) {
+      panelRef.current.inert = false;
     }
-  }, [playClose, animateIcon, animateColor, animateText, onMenuClose]);
+    openRef.current = true;
+    setOpen(true);
+    onMenuOpen?.();
+    playOpen();
+    animateIcon(true);
+    animateColor(true);
+    animateText(true);
+    requestAnimationFrame(() => {
+      panelRef.current?.querySelector('.sm-panel-item, a, button')?.focus();
+    });
+  }, [closeMenu, playOpen, animateIcon, animateColor, animateText, onMenuOpen]);
 
   React.useEffect(() => {
-    if (!closeOnClickAway || !open) return;
+    if (panelRef.current) {
+      panelRef.current.inert = !open;
+    }
+  }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return undefined;
 
     const handleClickOutside = (event) => {
       if (
+        closeOnClickAway &&
         panelRef.current &&
         !panelRef.current.contains(event.target) &&
         toggleBtnRef.current &&
         !toggleBtnRef.current.contains(event.target)
       ) {
-        closeMenu();
+        const clickedInteractive = event.target?.closest?.('a, button, input, textarea, select');
+        closeMenu(!clickedInteractive);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
       }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [closeOnClickAway, open, closeMenu]);
 
   return (
@@ -334,7 +391,7 @@ export const StaggeredMenu = ({
       </div>
 
       <header className="staggered-menu-header" aria-label="Main navigation header">
-        <Link to="/" onClick={closeMenu} className="sm-logo" aria-label="HackSync Home">
+        <Link to="/" onClick={() => closeMenu(false)} className="sm-logo" aria-label="HackSync Home">
           {logoNode}
         </Link>
 
@@ -374,7 +431,7 @@ export const StaggeredMenu = ({
                 <NavLink
                   to={it.link}
                   end={it.link === '/' || it.link === '/teams'}
-                  onClick={closeMenu}
+                  onClick={() => closeMenu(true)}
                   className={({ isActive }) => `sm-panel-item ${isActive ? 'active' : ''}`}
                   aria-label={it.ariaLabel || it.label}
                   data-index={idx + 1}
@@ -394,7 +451,7 @@ export const StaggeredMenu = ({
                     {s.onClick ? (
                       <button
                         type="button"
-                        onClick={() => { closeMenu(); s.onClick(); }}
+                        onClick={() => { closeMenu(true); s.onClick(); }}
                         className="sm-socials-link"
                         style={{ background: 'none', border: 0, cursor: 'pointer' }}
                       >
@@ -405,7 +462,7 @@ export const StaggeredMenu = ({
                         {s.label}
                       </a>
                     ) : (
-                      <Link to={s.link} onClick={closeMenu} className="sm-socials-link">
+                      <Link to={s.link} onClick={() => closeMenu(true)} className="sm-socials-link">
                         {s.label}
                       </Link>
                     )}

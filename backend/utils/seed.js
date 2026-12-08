@@ -9,6 +9,10 @@ const Submission = require('../models/Submission');
 const Message = require('../models/Message');
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Refusing to run database seed script when NODE_ENV=production.');
+    process.exit(1);
+  }
   await connectDB();
 
   await Promise.all([
@@ -77,6 +81,7 @@ async function seed() {
     maxTeamSize: 4,
     prizePool: '₹50,000 + Cloud Credits',
     participants: [leader._id, participant._id],
+    judges: [judge._id],
     createdBy: organizer._id,
   });
 
@@ -90,6 +95,7 @@ async function seed() {
     maxTeamSize: 4,
     prizePool: '₹35,000 + Mentorship',
     participants: [],
+    judges: [judge._id],
     createdBy: organizer._id,
   });
 

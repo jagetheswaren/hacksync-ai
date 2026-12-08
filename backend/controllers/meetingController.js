@@ -2,17 +2,28 @@ const crypto = require('crypto');
 const { AccessToken } = require('livekit-server-sdk');
 const Meeting = require('../models/Meeting');
 const Team = require('../models/Team');
+const { notifyMany } = require('../services/notificationService');
+
+const {
+  isValidObjectId,
+  createMeetingSchema,
+  updateMeetingSchema,
+  firstZodMessage,
+} = require('../utils/validation');
 
 function findMeetingByIdOrCode(id) {
   return Meeting.findOne({
     $or: [
-      ...(String(id).match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : []),
-      { meetingCode: id },
+      ...(isValidObjectId(String(id)) ? [{ _id: id }] : []),
+      { meetingCode: String(id) },
     ],
   });
 }
 
 async function hasTeamAccess(teamId, user) {
+  if (!isValidObjectId(String(teamId))) {
+    return { error: { status: 400, message: 'Invalid team ID format.' } };
+  }
   const team = await Team.findById(teamId);
   if (!team) return { error: { status: 404, message: 'Team not found.' } };
   const isMember = team.members.some((m) => String(m) === String(user._id));
@@ -24,10 +35,11 @@ async function hasTeamAccess(teamId, user) {
 
 exports.createMeeting = async (req, res, next) => {
   try {
-    const { team, title, scheduledFor, slidesUrl } = req.body;
-    if (!team || !title) {
-      return res.status(400).json({ message: 'Team and meeting title are required.' });
+    const parsed = createMeetingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error, 'Team and meeting title are required.') });
     }
+    const { team, title, scheduledFor, slidesUrl } = parsed.data;
 
     const access = await hasTeamAccess(team, req.user);
     if (access.error) return res.status(access.error.status).json({ message: access.error.message });
@@ -46,6 +58,19 @@ exports.createMeeting = async (req, res, next) => {
     const populated = await Meeting.findById(meeting._id)
       .populate('host', 'name photo')
       .populate('team', 'name');
+
+    await notifyMany({
+      io: req.app.get('io'),
+      userIds: access.team.members,
+      actorId: req.user._id,
+      type: 'meeting_started',
+      title: 'Live meeting started',
+      message: `${req.user.name} started "${meeting.title}" in ${access.team.name}.`,
+      link: `/meetings/${meeting.meetingCode}`,
+      resourceType: 'meeting',
+      resourceId: meeting._id,
+    });
+
     res.status(201).json({ meeting: populated });
   } catch (err) {
     next(err);
@@ -84,7 +109,11 @@ exports.getMeeting = async (req, res, next) => {
 
 exports.updateMeetingNotes = async (req, res, next) => {
   try {
-    const { notes, actionItems, status, slidesUrl } = req.body;
+    const parsed = updateMeetingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error) });
+    }
+    const { notes, actionItems, status, slidesUrl } = parsed.data;
     const meeting = await findMeetingByIdOrCode(req.params.id);
     if (!meeting) return res.status(404).json({ message: 'Meeting not found.' });
 
@@ -107,6 +136,9 @@ exports.createLiveKitToken = async (req, res, next) => {
   try {
     const meeting = await findMeetingByIdOrCode(req.params.id);
     if (!meeting) return res.status(404).json({ message: 'Meeting not found.' });
+    if (meeting.status === 'ended') {
+      return res.status(400).json({ message: 'This meeting has already ended.' });
+    }
 
     const access = await hasTeamAccess(meeting.team, req.user);
     if (access.error) return res.status(access.error.status).json({ message: access.error.message });
@@ -126,6 +158,7 @@ exports.createLiveKitToken = async (req, res, next) => {
     const at = new AccessToken(apiKey, apiSecret, {
       identity: String(req.user._id),
       name: req.user.name,
+      ttl: '1h',
     });
     at.addGrant({
       roomJoin: true,
@@ -136,6 +169,41 @@ exports.createLiveKitToken = async (req, res, next) => {
 
     const token = await at.toJwt();
     res.json({ configured: true, token, serverUrl, roomName });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.endMeeting = async (req, res, next) => {
+  try {
+    const meeting = await findMeetingByIdOrCode(req.params.id);
+    if (!meeting) return res.status(404).json({ message: 'Meeting not found.' });
+
+    const access = await hasTeamAccess(meeting.team, req.user);
+    if (access.error) return res.status(access.error.status).json({ message: access.error.message });
+
+    const canEnd =
+      String(meeting.host) === String(req.user._id) ||
+      String(access.team.leader) === String(req.user._id) ||
+      req.user.role === 'organizer';
+    if (!canEnd) {
+      return res.status(403).json({ message: 'Only the host, team leader, or organizer can end this meeting.' });
+    }
+
+    meeting.status = 'ended';
+    meeting.endedAt = new Date();
+    meeting.activeParticipants = [];
+    await meeting.save();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`meeting:${meeting.meetingCode}`).emit('meeting:ended', {
+        meetingId: String(meeting._id),
+        endedAt: meeting.endedAt,
+      });
+    }
+
+    res.json({ meeting });
   } catch (err) {
     next(err);
   }

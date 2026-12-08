@@ -27,8 +27,19 @@ const teamSchema = new mongoose.Schema(
     designFolder: { type: String, default: '' },
     docsContent: { type: String, default: '' },
     roadmap: [{ title: String, status: { type: String, default: 'planned' }, targetDate: String }],
+    whiteboardStrokes: [
+      {
+        _id: false,
+        x: { type: Number, required: true },
+        y: { type: Number, required: true },
+      },
+    ],
   },
   { timestamps: true }
 );
+
+teamSchema.index({ event: 1, createdAt: -1 });
+teamSchema.index({ members: 1 });
+teamSchema.index({ lookingForSkills: 1 });
 
 module.exports = mongoose.model('Team', teamSchema);

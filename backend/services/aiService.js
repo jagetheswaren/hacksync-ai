@@ -26,6 +26,7 @@ function parseJsonSafely(rawText, fallbackValue) {
 async function callGemini({ systemInstruction, userData, expectJson = false, fallbackFn }) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const startedAt = Date.now();
 
   if (!apiKey) {
     return {
@@ -33,6 +34,8 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
       model: 'demo-fallback',
       live: false,
       fallback: true,
+      latencyMs: Date.now() - startedAt,
+      tokensEstimate: 0,
       warning: 'GEMINI_API_KEY is not configured in backend/.env. Showing deterministic fallback response.',
     };
   }
@@ -44,10 +47,11 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
   let lastErrMsg = '';
 
   for (const model of candidateModels) {
+    let timer;
     try {
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Gemini API request timed out.')), 20000)
-      );
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Gemini API request timed out.')), 8500);
+      });
 
       const response = await Promise.race([
         ai.models.generateContent({
@@ -67,12 +71,23 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
         throw new Error('Empty response received from Gemini API.');
       }
 
-      return { text, model, live: true, fallback: false, warning: null };
+      const usageTokens = response?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4);
+      return {
+        text,
+        model,
+        live: true,
+        fallback: false,
+        latencyMs: Date.now() - startedAt,
+        tokensEstimate: usageTokens,
+        warning: null,
+      };
     } catch (err) {
       lastErrMsg = String(err?.message || 'Gemini request failed').replaceAll(apiKey, '[REDACTED]');
-      // Only try next candidate model on transient 503/429/404 model availability errors
-      const retryable = /404|429|503|NOT_FOUND|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand/i.test(lastErrMsg);
+      // Try next candidate model on transient availability, rate-limit, timeout, or transient network errors
+      const retryable = /404|429|503|NOT_FOUND|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|timed out|timeout|ETIMEDOUT|EAI_AGAIN|ECONNRESET/i.test(lastErrMsg);
       if (!retryable) break;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -82,6 +97,8 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
       model: 'demo-fallback',
       live: false,
       fallback: true,
+      latencyMs: Date.now() - startedAt,
+      tokensEstimate: 0,
       warning: `Gemini API unavailable (${lastErrMsg.slice(0, 120)}). Showing fallback response.`,
       errorDetail: lastErrMsg,
     };

@@ -19,16 +19,7 @@ export function BauhausLogo({ size = 20, label = 'HackSync' }) {
 
 export function HeroTileGrid() {
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(6, 120px)',
-        gridTemplateRows: 'repeat(2, 120px)',
-        maxWidth: '100%',
-        overflowX: 'auto',
-      }}
-      aria-hidden="true"
-    >
+    <div className="tiles-hero" aria-hidden="true">
       <div className="t" style={{ background: 'repeating-radial-gradient(circle at 100% 100%, #E0322D 0 3px, transparent 3px 8px)', borderRadius: '120px 0 0 0' }} />
       <div className="t" style={{ background: 'var(--ink)', borderRadius: '50%' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, var(--ink) 3px, transparent 3.5px) 0 0/20px 20px' }} />
@@ -47,7 +38,7 @@ export function HeroTileGrid() {
 
 export function LoginTileGrid() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 120px)' }} aria-hidden="true">
+    <div className="tiles-3" aria-hidden="true">
       <div className="t" style={{ background: '#E0322D', borderRadius: '120px 0 0 0' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, var(--ink) 3px, transparent 3.5px) 0 0/20px 20px' }} />
       <div className="t" style={{ background: 'var(--ink)', borderRadius: '50%' }} />
@@ -60,7 +51,7 @@ export function LoginTileGrid() {
 
 export function RegisterTileRow() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 120px)' }} aria-hidden="true">
+    <div className="tiles-3" aria-hidden="true">
       <div className="t" style={{ background: 'var(--ink)', borderRadius: '0 120px 0 0' }} />
       <div className="t" style={{ background: '#E0322D', borderRadius: '50%' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, #E0322D 3px, transparent 3.5px) 0 0/20px 20px' }} />
@@ -70,7 +61,7 @@ export function RegisterTileRow() {
 
 export function CreateTeamTileGrid() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 120px)' }} aria-hidden="true">
+    <div className="tiles-2" aria-hidden="true">
       <div className="t" style={{ background: '#E0322D', borderRadius: '120px 0 0 0' }} />
       <div className="t" style={{ background: 'var(--ink)', borderRadius: '50%' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, var(--ink) 3px, transparent 3.5px) 0 0/20px 20px' }} />
@@ -81,7 +72,7 @@ export function CreateTeamTileGrid() {
 
 export function EventsTileGrid() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 120px)' }} aria-hidden="true">
+    <div className="tiles-2" aria-hidden="true">
       <div className="t" style={{ background: '#E0322D', borderRadius: '0 0 120px 0' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, var(--ink) 3px, transparent 3.5px) 0 0/20px 20px' }} />
       <div className="t" style={{ background: 'var(--ink)', borderRadius: '50%' }} />
@@ -94,7 +85,7 @@ export function EventsTileGrid() {
 
 export function AiSideTiles() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }} aria-hidden="true">
+    <div className="tiles-ai" aria-hidden="true">
       <div className="t" style={{ background: '#E0322D', borderRadius: '50%' }} />
       <div className="t" style={{ background: 'repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 8px)', borderRadius: '0 0 120px 0' }} />
       <div className="t" style={{ background: 'radial-gradient(circle, var(--ink) 3px, transparent 3.5px) 0 0/20px 20px' }} />
