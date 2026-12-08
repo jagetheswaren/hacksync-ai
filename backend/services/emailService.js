@@ -1,6 +1,7 @@
 const { Resend } = require('resend');
 const mongoose = require('mongoose');
 const EmailLog = require('../models/EmailLog');
+const { getPrimaryClientUrl } = require('../utils/validation');
 
 function escapeHtml(str = '') {
   return String(str)
@@ -152,13 +153,14 @@ async function sendJoinRequestEmail({ leader, applicant, team, clientUrl }) {
       heading: `Join request for ${team.name}`,
       bodyHtml: `<p>${escapeHtml(applicant.name)} requested to join your team <strong>${escapeHtml(team.name)}</strong>.</p>`,
       ctaLabel: 'Review Requests →',
-      ctaUrl: `${clientUrl}/teams/${team._id}/requests`,
+      ctaUrl: `${getPrimaryClientUrl(clientUrl)}/teams/${team._id}/requests`,
     }),
   });
 }
 
 async function sendJoinDecisionEmail({ user, team, accepted, clientUrl }) {
   if (!canSendActivityEmail(user)) return { sent: false, reason: 'Notifications disabled or no email.' };
+  const baseUrl = getPrimaryClientUrl(clientUrl);
   return sendEmail({
     to: user.email,
     userId: user._id,
@@ -170,13 +172,14 @@ async function sendJoinDecisionEmail({ user, team, accepted, clientUrl }) {
         ? `<p>Your request to join <strong>${escapeHtml(team.name)}</strong> has been accepted.</p>`
         : `<p>Your request to join <strong>${escapeHtml(team.name)}</strong> was declined.</p>`,
       ctaLabel: accepted ? 'Open Team →' : 'Browse Teams →',
-      ctaUrl: accepted ? `${clientUrl}/teams/${team._id}` : `${clientUrl}/teams`,
+      ctaUrl: accepted ? `${baseUrl}/teams/${team._id}` : `${baseUrl}/teams`,
     }),
   });
 }
 
 async function sendEventRegistrationEmail({ user, event, clientUrl }) {
   if (!canSendActivityEmail(user)) return { sent: false, reason: 'Notifications disabled or no email.' };
+  const baseUrl = getPrimaryClientUrl(clientUrl);
   return sendEmail({
     to: user.email,
     userId: user._id,
@@ -186,13 +189,14 @@ async function sendEventRegistrationEmail({ user, event, clientUrl }) {
       heading: `You are registered for ${event.title}`,
       bodyHtml: `<p>Submission deadline: <strong>${new Date(event.submissionDeadline).toUTCString()}</strong>.</p>`,
       ctaLabel: 'View Event →',
-      ctaUrl: `${clientUrl}/events/${event._id}`,
+      ctaUrl: `${baseUrl}/events/${event._id}`,
     }),
   });
 }
 
 async function sendSubmissionConfirmationEmail({ members, team, event, submission, clientUrl }) {
   const results = [];
+  const baseUrl = getPrimaryClientUrl(clientUrl);
   for (const m of members || []) {
     if (!canSendActivityEmail(m)) continue;
     results.push(
@@ -205,7 +209,7 @@ async function sendSubmissionConfirmationEmail({ members, team, event, submissio
           heading: 'Project submission confirmed',
           bodyHtml: `<p><strong>${escapeHtml(team.name)}</strong> submitted <strong>${escapeHtml(submission.title)}</strong> to ${escapeHtml(event.title)}.</p>`,
           ctaLabel: 'View Showcase →',
-          ctaUrl: `${clientUrl}/showcase`,
+          ctaUrl: `${baseUrl}/showcase`,
         }),
       })
     );
@@ -215,6 +219,7 @@ async function sendSubmissionConfirmationEmail({ members, team, event, submissio
 
 async function sendScorePublishedEmail({ members, team, submission, clientUrl }) {
   const results = [];
+  const baseUrl = getPrimaryClientUrl(clientUrl);
   for (const m of members || []) {
     if (!canSendActivityEmail(m)) continue;
     results.push(
@@ -227,7 +232,7 @@ async function sendScorePublishedEmail({ members, team, submission, clientUrl })
           heading: 'Submission scored',
           bodyHtml: `<p>${escapeHtml(team.name)}'s project <strong>${escapeHtml(submission.title)}</strong> currently has an average score of <strong>${submission.score}/100</strong>.</p>`,
           ctaLabel: 'View Leaderboard →',
-          ctaUrl: `${clientUrl}/showcase`,
+          ctaUrl: `${baseUrl}/showcase`,
         }),
       })
     );
@@ -239,6 +244,7 @@ async function sendDeadlineReminderEmail({ user, event, clientUrl }) {
   if (!canSendActivityEmail(user) || user?.notificationPreferences?.deadlineReminders === false) {
     return { sent: false, reason: 'Deadline reminders disabled.' };
   }
+  const baseUrl = getPrimaryClientUrl(clientUrl);
   return sendEmail({
     to: user.email,
     userId: user._id,
@@ -248,7 +254,7 @@ async function sendDeadlineReminderEmail({ user, event, clientUrl }) {
       heading: `${event.title} closes soon`,
       bodyHtml: `<p>The submission deadline for <strong>${escapeHtml(event.title)}</strong> is within 24 hours (${new Date(event.submissionDeadline).toUTCString()}).</p>`,
       ctaLabel: 'Open Event →',
-      ctaUrl: `${clientUrl}/events/${event._id}`,
+      ctaUrl: `${baseUrl}/events/${event._id}`,
     }),
   });
 }

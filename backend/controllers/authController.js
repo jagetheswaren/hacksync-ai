@@ -10,6 +10,7 @@ const {
   changePasswordSchema,
   updatePreferencesSchema,
   firstZodMessage,
+  getPrimaryClientUrl,
 } = require('../utils/validation');
 
 function signToken(id) {
@@ -38,7 +39,7 @@ function generateRawAndHashedToken() {
 }
 
 function buildClientLink(pathWithToken) {
-  const base = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const base = getPrimaryClientUrl();
   return `${base}${pathWithToken}`;
 }
 

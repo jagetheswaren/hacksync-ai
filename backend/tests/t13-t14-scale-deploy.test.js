@@ -113,6 +113,11 @@ describe('T13 Pagination, Search & T14 Production Guards', () => {
     expect(scrubbed.nested.header).toBe('Bearer [REDACTED]');
     expect(scrubbed.safe).toBe('ok');
 
+    const { getPrimaryClientUrl } = require('../utils/validation');
+    expect(getPrimaryClientUrl('https://hacksync.vercel.app/, https://jagetheswaren.github.io')).toBe(
+      'https://hacksync.vercel.app'
+    );
+
     let exitCode = 0;
     try {
       execFileSync(process.execPath, [path.join(__dirname, '..', 'utils', 'seed.js')], {

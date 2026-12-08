@@ -5,7 +5,7 @@ const { z } = require('zod');
 const { protect } = require('../middleware/auth');
 const Team = require('../models/Team');
 const User = require('../models/User');
-const { isValidObjectId } = require('../utils/validation');
+const { isValidObjectId, getPrimaryClientUrl } = require('../utils/validation');
 
 const OWNER_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
 const REPO_REGEX = /^[a-zA-Z0-9._-]{1,100}$/;
@@ -111,16 +111,29 @@ router.get('/oauth/callback', protect, async (req, res, next) => {
 
     const { code, state } = req.query;
     const savedState = req.cookies?.github_oauth_state;
-    res.clearCookie('github_oauth_state');
+    const isProd = process.env.NODE_ENV === 'production';
+    res.clearCookie('github_oauth_state', {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+    });
 
     if (!code || !state || !savedState || state !== savedState) {
       return res.status(400).json({ message: 'Invalid GitHub OAuth state or authorization code.' });
     }
 
+    const redirectUri =
+      process.env.GITHUB_CALLBACK_URL ||
+      `${req.protocol}://${req.get('host')}/api/github/oauth/callback`;
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code: String(code) }),
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: String(code),
+        redirect_uri: redirectUri,
+      }),
     });
     const tokenJson = await tokenRes.json();
     if (!tokenRes.ok || !tokenJson.access_token) {
@@ -135,7 +148,7 @@ router.get('/oauth/callback', protect, async (req, res, next) => {
       githubAccessToken: encryptToken(tokenJson.access_token),
     });
 
-    const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const clientBase = getPrimaryClientUrl();
     res.redirect(`${clientBase}/profile?github=connected`);
   } catch (err) {
     next(err);

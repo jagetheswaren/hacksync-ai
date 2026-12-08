@@ -35,7 +35,7 @@ export function isStaticDemoMode() {
 }
 
 export function getSocketOrigin() {
-  const base = getSavedBackendUrl() || import.meta.env.VITE_API_URL || '';
+  const base = (getSavedBackendUrl() || import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
   if (base.startsWith('http://') || base.startsWith('https://')) {
     return base.replace(/\/api\/?$/, '');
   }
@@ -43,10 +43,10 @@ export function getSocketOrigin() {
 }
 
 export function getApiBaseUrl() {
-  return getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api';
+  return (getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 }
 
-const initialBase = getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api';
+const initialBase = (getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
 const api = axios.create({
   baseURL: initialBase,

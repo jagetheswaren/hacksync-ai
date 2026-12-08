@@ -311,11 +311,20 @@ const aiCodeReviewSchema = z.object({
   context: z.string().trim().max(400).optional(),
 });
 
+function getPrimaryClientUrl(raw = process.env.CLIENT_URL) {
+  const first = String(raw || 'http://localhost:5173')
+    .split(',')
+    .map((u) => u.trim())
+    .find(Boolean);
+  return (first || 'http://localhost:5173').replace(/\/$/, '');
+}
+
 module.exports = {
   isValidObjectId,
   escapeRegex,
   parsePagination,
   firstZodMessage,
+  getPrimaryClientUrl,
   objectIdSchema,
   registerSchema,
   loginSchema,
