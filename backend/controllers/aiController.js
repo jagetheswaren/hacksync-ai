@@ -4,13 +4,74 @@ const Team = require('../models/Team');
 const Task = require('../models/Task');
 const { callGemini, sanitizeText, parseJsonSafely } = require('../services/aiService');
 
-async function logAi(userId, feature, promptLength, success, model) {
+const {
+  aiChatSchema,
+  aiIdeasSchema,
+  aiPlanTasksSchema,
+  aiMatchSchema,
+  aiReviewSchema,
+  aiAnalyzerSchema,
+  aiDocumentSchema,
+  aiCodeReviewSchema,
+  firstZodMessage,
+} = require('../utils/validation');
+
+function getDailyQuotaLimit() {
+  const n = Number(process.env.AI_DAILY_QUOTA || 50);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 50;
+}
+
+async function getUserUsageToday(userId) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return AiLog.countDocuments({ user: userId, createdAt: { $gte: since } });
+}
+
+async function enforceDailyQuota(userId, res) {
+  const limit = getDailyQuotaLimit();
+  const used = await getUserUsageToday(userId);
+  if (used >= limit) {
+    res.status(429).json({
+      message: `Daily AI quota reached (${used}/${limit} requests in the last 24 hours).`,
+      usedToday: used,
+      dailyLimit: limit,
+    });
+    return false;
+  }
+  return true;
+}
+
+async function logAi(userId, feature, promptLength, success, result = {}) {
   try {
-    await AiLog.create({ user: userId, feature, promptLength, success, model });
+    await AiLog.create({
+      user: userId,
+      feature,
+      promptLength,
+      success,
+      model: typeof result === 'string' ? result : result.model || 'unknown',
+      live: Boolean(result?.live),
+      latencyMs: Number(result?.latencyMs || 0),
+      tokensEstimate: Number(result?.tokensEstimate || 0),
+    });
   } catch {
     // Non-blocking audit log
   }
 }
+
+exports.getUsage = async (req, res, next) => {
+  try {
+    const dailyLimit = getDailyQuotaLimit();
+    const usedToday = await getUserUsageToday(req.user._id);
+    res.json({
+      usedToday,
+      dailyLimit,
+      remaining: Math.max(0, dailyLimit - usedToday),
+      configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      model: process.env.GEMINI_MODEL || 'gemini-flash-latest',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
 function metaFields(result) {
   return {
@@ -23,8 +84,12 @@ function metaFields(result) {
 
 exports.chat = async (req, res, next) => {
   try {
-    const message = sanitizeText(req.body.message);
-    if (!message) return res.status(400).json({ message: 'Message is required.' });
+    const parsed = aiChatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error, 'Message is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const message = sanitizeText(parsed.data.message);
 
     const events = await Event.find().select('title theme submissionDeadline rules').limit(5);
     const result = await callGemini({
@@ -38,7 +103,7 @@ exports.chat = async (req, res, next) => {
         `3. Use the AI Task Planner on your team board to turn your idea into trackable Kanban tasks.`,
     });
 
-    await logAi(req.user._id, 'chat', message.length, !result.errorDetail, result.model);
+    await logAi(req.user._id, 'chat', message.length, !result.errorDetail, result);
     res.json({ reply: result.text, ...metaFields(result) });
   } catch (err) {
     await logAi(req.user._id, 'chat', 0, false, 'error');
@@ -48,9 +113,14 @@ exports.chat = async (req, res, next) => {
 
 exports.ideas = async (req, res, next) => {
   try {
-    const theme = sanitizeText(req.body.theme || 'Campus & Student Productivity');
-    const skills = sanitizeText(req.body.skills || (req.user.skills || []).join(', ') || 'React, Node.js, MongoDB');
-    const timeLimit = sanitizeText(req.body.timeLimit || '24 hours');
+    const parsed = aiIdeasSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstZodMessage(parsed.error) });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const theme = sanitizeText(parsed.data.theme || 'Campus & Student Productivity');
+    const skills = sanitizeText(parsed.data.skills || (req.user.skills || []).join(', ') || 'React, Node.js, MongoDB');
+    const timeLimit = sanitizeText(parsed.data.timeLimit || '24 hours');
 
     const result = await callGemini({
       systemInstruction:
@@ -94,9 +164,13 @@ exports.ideas = async (req, res, next) => {
 
 exports.planTasks = async (req, res, next) => {
   try {
-    const { teamId, projectDescription, deadline } = req.body;
+    const parsedBody = aiPlanTasksSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error, 'Project description is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const { teamId, projectDescription, deadline } = parsedBody.data;
     const desc = sanitizeText(projectDescription);
-    if (!desc) return res.status(400).json({ message: 'Project description is required.' });
 
     let team = null;
     if (teamId) {
@@ -157,8 +231,13 @@ exports.planTasks = async (req, res, next) => {
 
 exports.match = async (req, res, next) => {
   try {
-    const skills = Array.isArray(req.body.skills)
-      ? req.body.skills
+    const parsedBody = aiMatchSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error) });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const skills = parsedBody.data.skills?.length
+      ? parsedBody.data.skills
       : req.user.skills?.length
       ? req.user.skills
       : ['React', 'Node.js'];
@@ -194,10 +273,14 @@ exports.match = async (req, res, next) => {
 
 exports.review = async (req, res, next) => {
   try {
-    const title = sanitizeText(req.body.title || '');
-    const description = sanitizeText(req.body.description || '');
-    const githubUrl = sanitizeText(req.body.githubUrl || '');
-    if (!description) return res.status(400).json({ message: 'Submission description is required.' });
+    const parsedBody = aiReviewSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error, 'Submission description is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const title = sanitizeText(parsedBody.data.title || '');
+    const description = sanitizeText(parsedBody.data.description || '');
+    const githubUrl = sanitizeText(parsedBody.data.githubUrl || '');
 
     const result = await callGemini({
       systemInstruction:
@@ -233,9 +316,13 @@ exports.review = async (req, res, next) => {
 
 exports.analyzeIdea = async (req, res, next) => {
   try {
-    const idea = sanitizeText(req.body.idea || '');
-    const hours = sanitizeText(req.body.hours || '36');
-    if (!idea) return res.status(400).json({ message: 'Idea description is required.' });
+    const parsedBody = aiAnalyzerSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error, 'Idea description is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const idea = sanitizeText(parsedBody.data.idea || '');
+    const hours = sanitizeText(parsedBody.data.hours || '36');
 
     const result = await callGemini({
       systemInstruction:
@@ -268,10 +355,14 @@ exports.analyzeIdea = async (req, res, next) => {
 
 exports.generateDocument = async (req, res, next) => {
   try {
-    const title = sanitizeText(req.body.title || 'HackSync Project');
-    const description = sanitizeText(req.body.description || '');
-    const docType = sanitizeText(req.body.docType || 'readme');
-    if (!description) return res.status(400).json({ message: 'Project description is required.' });
+    const parsedBody = aiDocumentSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error, 'Project description is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+    const title = sanitizeText(parsedBody.data.title || 'HackSync Project');
+    const description = sanitizeText(parsedBody.data.description || '');
+    const docType = sanitizeText(parsedBody.data.docType || 'readme');
 
     const result = await callGemini({
       systemInstruction: `Generate a crisp, well-structured ${docType === 'pitch' ? '5-slide hackathon pitch script' : 'GitHub README.md'} in Markdown.`,
@@ -282,10 +373,51 @@ exports.generateDocument = async (req, res, next) => {
           : `# ${title}\n\n${description}\n\n## Tech Stack\n- React + Vite + Tailwind CSS\n- Node.js + Express + MongoDB\n- Google Gemini AI\n\n## Quick Start\n\`\`\`bash\nnpm install && npm run dev\n\`\`\``,
     });
 
-    await logAi(req.user._id, 'document', description.length, !result.errorDetail, result.model);
+    await logAi(req.user._id, 'document', description.length, !result.errorDetail, result);
     res.json({ content: result.text, ...metaFields(result) });
   } catch (err) {
     await logAi(req.user._id, 'document', 0, false, 'error');
+    next(err);
+  }
+};
+
+exports.codeReview = async (req, res, next) => {
+  try {
+    const parsedBody = aiCodeReviewSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ message: firstZodMessage(parsedBody.error, 'Code snippet is required.') });
+    }
+    if (!(await enforceDailyQuota(req.user._id, res))) return;
+
+    const code = sanitizeText(parsedBody.data.code);
+    const language = sanitizeText(parsedBody.data.language || 'JavaScript');
+    const context = sanitizeText(parsedBody.data.context || '');
+
+    const result = await callGemini({
+      systemInstruction:
+        'Review this hackathon code snippet for quality and security. Return JSON with: rating (0-100), summary (string), securityIssues (array of strings), improvements (array of strings).',
+      userData: { language, context, code },
+      expectJson: true,
+      fallbackFn: () =>
+        JSON.stringify({
+          rating: 82,
+          summary: `Code review fallback for ${language} snippet (${code.length} chars). Set GEMINI_API_KEY for live review.`,
+          securityIssues: ['Validate and sanitize all untrusted inputs at API boundaries.'],
+          improvements: ['Extract repeated logic into small single-purpose helpers.', 'Add automated unit tests for edge cases.'],
+        }),
+    });
+
+    const review = parseJsonSafely(result.text, {
+      rating: 80,
+      summary: result.text,
+      securityIssues: [],
+      improvements: [],
+    });
+
+    await logAi(req.user._id, 'code-review', code.length, !result.errorDetail, result);
+    res.json({ review, ...metaFields(result) });
+  } catch (err) {
+    await logAi(req.user._id, 'code-review', 0, false, 'error');
     next(err);
   }
 };

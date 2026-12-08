@@ -30,10 +30,10 @@ export default function Login() {
 
   return (
     <div className="container animate-up" style={{ paddingTop: 28 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 396px', gap: 60, alignItems: 'start' }}>
+      <div className="grid-auth">
         <div>
           <div className="cap">01 Login</div>
-          <h1 style={{ fontSize: 68, lineHeight: 1.05, marginTop: 12, marginBottom: 44 }}>
+          <h1 style={{ fontSize: 'clamp(40px, 6vw, 68px)', lineHeight: 1.05, marginTop: 12, marginBottom: 44 }}>
             Welcome
             <br />
             back.
@@ -51,7 +51,9 @@ export default function Login() {
           <label className="cap" htmlFor="e">Email</label>
           <input
             id="e"
+            name="email"
             type="email"
+            autoComplete="email"
             required
             className="in"
             style={{ margin: '6px 0 18px' }}
@@ -63,7 +65,9 @@ export default function Login() {
           <label className="cap" htmlFor="p">Password</label>
           <input
             id="p"
+            name="password"
             type="password"
+            autoComplete="current-password"
             required
             className="in"
             style={{ margin: '6px 0 22px' }}
@@ -76,10 +80,15 @@ export default function Login() {
             {busy ? 'Logging in...' : 'Log in →'}
           </button>
 
-          <div style={{ fontSize: 14, marginTop: 18 }}>
-            No account?{' '}
-            <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>
-              Register
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, marginTop: 18, gap: 12, flexWrap: 'wrap' }}>
+            <span>
+              No account?{' '}
+              <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                Register
+              </Link>
+            </span>
+            <Link to="/forgot-password" style={{ color: 'var(--ink-soft)', textDecoration: 'underline' }}>
+              Forgot password?
             </Link>
           </div>
 

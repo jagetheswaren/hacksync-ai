@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -8,6 +9,9 @@ import RoleRoute from './routes/RoleRoute';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import Events from './pages/Events';
 import EventDetail from './pages/EventDetail';
 import Showcase from './pages/Showcase';
@@ -21,17 +25,17 @@ import TeamDetail from './pages/TeamDetail';
 import JoinRequests from './pages/JoinRequests';
 import TaskBoard from './pages/TaskBoard';
 import TeamChat from './pages/TeamChat';
-import TeamFiles from './pages/TeamFiles';
-import ProjectWorkspace from './pages/ProjectWorkspace';
 import Meetings from './pages/Meetings';
-import LiveMeeting from './pages/LiveMeeting';
 import SubmitProject from './pages/SubmitProject';
-import AiTools from './pages/AiTools';
 
-import JudgeDashboard from './pages/JudgeDashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminUsers from './pages/AdminUsers';
-import AdminEvents from './pages/AdminEvents';
+const TeamFiles = lazy(() => import('./pages/TeamFiles'));
+const ProjectWorkspace = lazy(() => import('./pages/ProjectWorkspace'));
+const LiveMeeting = lazy(() => import('./pages/LiveMeeting'));
+const AiTools = lazy(() => import('./pages/AiTools'));
+const JudgeDashboard = lazy(() => import('./pages/JudgeDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const AdminEvents = lazy(() => import('./pages/AdminEvents'));
 
 const useHash =
   import.meta.env.VITE_HASH_ROUTER === 'true' ||
@@ -44,12 +48,16 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <Router>
+          <Suspense fallback={<div className="container" style={{ paddingTop: 120 }}><p className="cap">Loading view...</p></div>}>
           <Routes>
             <Route element={<Layout />}>
               {/* Public */}
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password/:token" element={<ResetPassword />} />
+              <Route path="/verify-email/:token" element={<VerifyEmail />} />
               <Route path="/events" element={<Events />} />
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/showcase" element={<Showcase />} />
@@ -87,6 +95,7 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
+          </Suspense>
         </Router>
       </AuthProvider>
     </ThemeProvider>

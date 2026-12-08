@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import api from '../api/client';
+import api, { getApiBaseUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import DocumentViewer from '../components/DocumentViewer';
 
@@ -20,15 +20,19 @@ export default function TeamFiles() {
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setLoading(true);
+    setError('');
     Promise.all([api.get(`/teams/${id}`), api.get(`/files/team/${id}`)])
       .then(([tRes, fRes]) => {
         setTeam(tRes.data.team);
         setFiles(fRes.data.files || []);
       })
-      .catch((err) => setError(err.response?.data?.message || 'Failed to load files.'));
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load files.'))
+      .finally(() => setLoading(false));
   }, [id]);
 
   const uploadFile = async (selectedFile) => {
@@ -116,8 +120,10 @@ export default function TeamFiles() {
       </div>
 
       <div className={preview ? 'grid-2' : ''}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {files.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+          {loading ? (
+            <p className="cap">Loading files...</p>
+          ) : files.length === 0 ? (
             <div className="card">No files uploaded yet for this team.</div>
           ) : (
             files.map((f) => {
@@ -127,10 +133,10 @@ export default function TeamFiles() {
                 user?.role === 'organizer';
               return (
                 <div key={f._id} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                       <span className={`tag ${f.fileCategory === 'presentation' ? 'tag-red' : ''}`}>{f.fileCategory}</span>
-                      <strong>{f.originalName}</strong>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{f.originalName}</strong>
                     </div>
                     <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-muted)' }}>
                       {formatBytes(f.size)} · Uploaded by {f.uploadedBy?.name || 'Member'} · {new Date(f.createdAt).toLocaleDateString()}
@@ -140,7 +146,7 @@ export default function TeamFiles() {
                     <button type="button" onClick={() => { setPreview(f); setSlide(1); }} className="btn btn-outline btn-sm">
                       Preview
                     </button>
-                    <a href={`/api/files/${f._id}/download`} className="btn btn-sm">Download</a>
+                    <a href={`${getApiBaseUrl()}/files/${f._id}/download`} className="btn btn-sm">Download</a>
                     {canDelete && (
                       <button type="button" onClick={() => deleteFile(f._id)} className="btn btn-outline btn-sm">
                         ×

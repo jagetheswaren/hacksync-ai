@@ -20,6 +20,9 @@ async function protect(req, res, next) {
     if (!user) {
       return res.status(401).json({ message: 'User account no longer exists.' });
     }
+    if (user.suspended) {
+      return res.status(403).json({ message: 'Account suspended. Contact an organizer.' });
+    }
 
     req.user = user;
     next();

@@ -11,9 +11,21 @@ const eventSchema = new mongoose.Schema(
     maxTeamSize: { type: Number, default: 4, min: 1, max: 10 },
     prizePool: { type: String, default: 'Certificates & Swag' },
     participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    judges: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    resultsPublished: { type: Boolean, default: false },
+    status: {
+      type: String,
+      enum: ['upcoming', 'active', 'judging', 'completed'],
+      default: 'active',
+    },
+    deadlineReminderSent: { type: Boolean, default: false },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true }
 );
+
+eventSchema.index({ startDate: 1 });
+eventSchema.index({ submissionDeadline: 1, deadlineReminderSent: 1 });
+eventSchema.index({ judges: 1 });
 
 module.exports = mongoose.model('Event', eventSchema);

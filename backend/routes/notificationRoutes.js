@@ -1,30 +1,18 @@
 const router = require('express').Router();
-const Notification = require('../models/Notification');
 const { protect } = require('../middleware/auth');
+const {
+  getNotifications,
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
+} = require('../controllers/notificationController');
 
-router.get('/', protect, async (req, res, next) => {
-  try {
-    const notifications = await Notification.find({ user: req.user._id })
-      .sort('-createdAt')
-      .limit(30);
-    res.json({ notifications });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.put('/:id/read', protect, async (req, res, next) => {
-  try {
-    const notification = await Notification.findOneAndUpdate(
-      { _id: req.params.id, user: req.user._id },
-      { read: true },
-      { new: true }
-    );
-    if (!notification) return res.status(404).json({ message: 'Notification not found.' });
-    res.json({ notification });
-  } catch (err) {
-    next(err);
-  }
-});
+router.use(protect);
+router.get('/', getNotifications);
+router.get('/unread-count', getUnreadCount);
+router.put('/read-all', markAllAsRead);
+router.put('/:id/read', markAsRead);
+router.delete('/:id', deleteNotification);
 
 module.exports = router;

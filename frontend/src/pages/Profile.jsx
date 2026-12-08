@@ -56,10 +56,18 @@ export default function Profile() {
     skills: (user?.skills || []).join(', '),
   });
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '' });
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [prefsBusy, setPrefsBusy] = useState(false);
+  const [ghStatus, setGhStatus] = useState({ oauthConfigured: false, connected: false, githubUsername: '' });
+  const [ghBusy, setGhBusy] = useState(false);
 
   useEffect(() => {
     api.get('/teams?mine=true').then((r) => setMyTeams(r.data.teams || [])).catch(() => {});
+    api.get('/github/status').then((r) => setGhStatus(r.data)).catch(() => {});
   }, []);
 
   const selectBadge = (id) => {
@@ -97,6 +105,8 @@ export default function Profile() {
   const handleAvatar = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError('');
+    setMsg('');
     const fd = new FormData();
     fd.append('photo', file);
     try {
@@ -104,7 +114,82 @@ export default function Profile() {
       setUser(data.user);
       setMsg('Photo uploaded.');
     } catch (err) {
-      setMsg(err.response?.data?.message || 'Upload failed.');
+      setError(err.response?.data?.message || 'Upload failed.');
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setVerifyBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const { data } = await api.post('/auth/resend-verification');
+      setMsg(data.message || 'Verification email sent.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not send verification email.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwdBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const { data } = await api.put('/auth/password', pwdForm);
+      setMsg(data.message || 'Password updated.');
+      setPwdForm({ currentPassword: '', newPassword: '' });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Password update failed.');
+    } finally {
+      setPwdBusy(false);
+    }
+  };
+
+  const togglePref = async (key) => {
+    setPrefsBusy(true);
+    setError('');
+    const current = user?.notificationPreferences?.[key] !== false;
+    try {
+      const { data } = await api.put('/auth/preferences', { [key]: !current });
+      setUser(data.user);
+      setMsg('Notification preferences updated.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not update preferences.');
+    } finally {
+      setPrefsBusy(false);
+    }
+  };
+
+  const connectGitHub = async () => {
+    setGhBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const { data } = await api.get('/github/oauth/start');
+      if (data.authUrl) window.location.href = data.authUrl;
+    } catch (err) {
+      setError(err.response?.data?.message || 'GitHub OAuth is not available.');
+    } finally {
+      setGhBusy(false);
+    }
+  };
+
+  const disconnectGitHub = async () => {
+    setGhBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      await api.delete('/github/disconnect');
+      setGhStatus((s) => ({ ...s, connected: false, githubUsername: '' }));
+      setUser((u) => (u ? { ...u, githubUsername: '' } : u));
+      setMsg('GitHub account disconnected.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not disconnect GitHub.');
+    } finally {
+      setGhBusy(false);
     }
   };
 
@@ -203,17 +288,18 @@ export default function Profile() {
         </div>
       </div>
 
-      {msg && <div className="card" style={{ marginBottom: 20, borderColor: 'var(--accent)' }}>{msg}</div>}
+      {error && <div className="card" style={{ marginBottom: 20, borderColor: 'var(--accent)', color: 'var(--accent)' }}>{error}</div>}
+      {msg && <div className="card" style={{ marginBottom: 20, borderColor: 'var(--ink)' }}>{msg}</div>}
 
       {/* Middle Row: Edit Form + Teams Card */}
       <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 40 }}>
-        <form onSubmit={handleSave} style={{ flex: 1, minWidth: 300 }}>
+        <form onSubmit={handleSave} style={{ flex: '1 1 280px', minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label className="cap" htmlFor="n">Name</label>
               <input id="n" className="in" style={{ margin: '6px 0 16px' }} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
-            <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label className="cap" htmlFor="s">Skills</label>
               <input id="s" className="in" style={{ margin: '6px 0 16px' }} value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
             </div>
@@ -234,14 +320,112 @@ export default function Profile() {
         </form>
 
         <div className="card" style={{ width: 340, maxWidth: '100%', padding: 20 }}>
-          <div className="cap">Teams</div>
+          <div className="cap">Teams & Verification</div>
           <div style={{ fontSize: 24, fontWeight: 600, margin: '8px 0 12px' }}>
             {myTeams[0]?.name || 'No team joined yet'}
           </div>
           <span className="tag">{user?.role}</span>
           <span className="tag">{user?.availability || 'Available'}</span>
+          <span className={`tag ${user?.emailVerified ? '' : 'tag-red'}`}>
+            {user?.emailVerified ? 'Email Verified ✓' : 'Email Unverified'}
+          </span>
+          {!user?.emailVerified && (
+            <div style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={handleResendVerification}
+                className="btn btn-outline btn-sm"
+              >
+                {verifyBusy ? 'Sending...' : 'Resend Verification Email'}
+              </button>
+            </div>
+          )}
           <div style={{ fontSize: 14, color: 'var(--ink-soft)', marginTop: 14, lineHeight: 1.5 }}>
             Role changes to Team Leader when you create a team.
+          </div>
+        </div>
+      </div>
+
+      {/* Security & Email Preferences Row */}
+      <div className="grid-2" style={{ marginBottom: 40 }}>
+        <form onSubmit={handleChangePassword} className="card">
+          <div className="cap" style={{ marginBottom: 12 }}>Change Password</div>
+          <label className="cap" htmlFor="cur-pwd">Current Password</label>
+          <input
+            id="cur-pwd"
+            name="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="in"
+            style={{ margin: '6px 0 14px' }}
+            value={pwdForm.currentPassword}
+            onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
+          />
+          <label className="cap" htmlFor="new-pwd">New Password (8+ chars)</label>
+          <input
+            id="new-pwd"
+            name="newPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            className="in"
+            style={{ margin: '6px 0 16px' }}
+            value={pwdForm.newPassword}
+            onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
+          />
+          <button type="submit" disabled={pwdBusy} className="btn btn-sm">
+            {pwdBusy ? 'Updating...' : 'Update Password →'}
+          </button>
+        </form>
+
+        <div className="card">
+          <div className="cap" style={{ marginBottom: 12 }}>Email Preferences</div>
+          <p style={{ fontSize: 14, color: 'var(--ink-soft)', marginBottom: 16 }}>
+            Control automated transactional emails via Resend.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 14 }}>
+              <input
+                type="checkbox"
+                disabled={prefsBusy}
+                checked={user?.notificationPreferences?.emailEnabled !== false}
+                onChange={() => togglePref('emailEnabled')}
+              />
+              Team, event & submission email updates
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 14 }}>
+              <input
+                type="checkbox"
+                disabled={prefsBusy}
+                checked={user?.notificationPreferences?.deadlineReminders !== false}
+                onChange={() => togglePref('deadlineReminders')}
+              />
+              24-hour event deadline reminders
+            </label>
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--divider)', marginTop: 16, paddingTop: 14 }}>
+            <div className="cap" style={{ marginBottom: 8 }}>GitHub Account</div>
+            {ghStatus.connected ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <span className="tag">Connected: @{ghStatus.githubUsername}</span>
+                <button type="button" disabled={ghBusy} onClick={disconnectGitHub} className="btn btn-outline btn-sm">
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" disabled={ghBusy} onClick={connectGitHub} className="btn btn-outline btn-sm">
+                  {ghBusy ? 'Connecting...' : 'Connect GitHub OAuth →'}
+                </button>
+                {!ghStatus.oauthConfigured && (
+                  <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>OAuth keys not configured on server</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

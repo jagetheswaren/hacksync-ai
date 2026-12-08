@@ -34,6 +34,18 @@ export function isStaticDemoMode() {
   return isGhPages && !hasRemoteEnv && !getSavedBackendUrl();
 }
 
+export function getSocketOrigin() {
+  const base = getSavedBackendUrl() || import.meta.env.VITE_API_URL || '';
+  if (base.startsWith('http://') || base.startsWith('https://')) {
+    return base.replace(/\/api\/?$/, '');
+  }
+  return '/';
+}
+
+export function getApiBaseUrl() {
+  return getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api';
+}
+
 const initialBase = getSavedBackendUrl() || import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({

@@ -37,6 +37,15 @@
   }
 }
 
+@media (max-width: 480px) {
+  .staggered-menu-header {
+    padding: 0 14px;
+  }
+  .sm-header-actions {
+    gap: 8px;
+  }
+}
+
 .sm-header-actions {
   display: flex;
   align-items: center;

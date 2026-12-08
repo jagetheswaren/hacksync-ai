@@ -3,6 +3,7 @@ const File = require('../models/File');
 const Team = require('../models/Team');
 const { validateFileEntry } = require('../utils/fileValidation');
 const { uploadImageBuffer, uploadTeamAsset, deleteStoredAsset } = require('../config/cloudinary');
+const { isValidObjectId, escapeRegex, parsePagination } = require('../utils/validation');
 
 const CATEGORY_MAX_BYTES = {
   image: 5 * 1024 * 1024,
@@ -11,6 +12,9 @@ const CATEGORY_MAX_BYTES = {
 };
 
 async function requireTeamAccess(teamId, user) {
+  if (!isValidObjectId(String(teamId))) {
+    return { error: { status: 400, message: 'Invalid team ID format.' } };
+  }
   const team = await Team.findById(teamId);
   if (!team) return { error: { status: 404, message: 'Team not found.' } };
   const isMember = team.members.some((m) => String(m) === String(user._id));
@@ -94,10 +98,24 @@ exports.getTeamFiles = async (req, res, next) => {
     const access = await requireTeamAccess(teamId, req.user);
     if (access.error) return res.status(access.error.status).json({ message: access.error.message });
 
-    const files = await File.find({ team: teamId })
-      .populate('uploadedBy', 'name email role')
-      .sort('-createdAt');
-    res.json({ files });
+    const { page, limit, skip, search } = parsePagination(req.query);
+    const filter = { team: teamId };
+    if (search) {
+      filter.originalName = new RegExp(escapeRegex(search), 'i');
+    }
+
+    const [files, total] = await Promise.all([
+      File.find(filter)
+        .populate('uploadedBy', 'name email role')
+        .sort('-createdAt')
+        .skip(skip)
+        .limit(limit),
+      File.countDocuments(filter),
+    ]);
+    res.json({
+      files,
+      pagination: { page, limit, total, hasMore: skip + files.length < total },
+    });
   } catch (err) {
     next(err);
   }
@@ -105,6 +123,9 @@ exports.getTeamFiles = async (req, res, next) => {
 
 exports.downloadFile = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid file ID format.' });
+    }
     const file = await File.findById(req.params.id).select('+localPath');
     if (!file) return res.status(404).json({ message: 'File not found.' });
 
@@ -136,6 +157,9 @@ exports.downloadFile = async (req, res, next) => {
 
 exports.deleteFile = async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid file ID format.' });
+    }
     const file = await File.findById(req.params.id).select('+localPath');
     if (!file) return res.status(404).json({ message: 'File not found.' });
 

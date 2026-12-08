@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import api from '../api/client';
+import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function TeamChat() {
@@ -11,17 +11,31 @@ export default function TeamChat() {
   const [messages, setMessages] = useState([]);
   const [channel, setChannel] = useState('general');
   const [text, setText] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState('');
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    api.get(`/teams/${id}`).then((r) => setTeam(r.data.team));
+    api.get(`/teams/${id}`).then((r) => setTeam(r.data.team)).catch(() => {});
   }, [id]);
 
   useEffect(() => {
-    api.get(`/chat/${id}?channel=${channel}`).then((r) => setMessages(r.data.messages || []));
+    setLoading(true);
+    setError('');
+    api
+      .get(`/chat/${id}?channel=${channel}`)
+      .then((r) => setMessages(r.data.messages || []))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load messages.'))
+      .finally(() => setLoading(false));
 
-    const socket = io('/', { withCredentials: true });
-    socket.emit('team:join', id);
+    if (isStaticDemoMode()) return undefined;
+    const socket = io(getSocketOrigin(), { withCredentials: true });
+    socket.on('connect', () => {
+      setConnected(true);
+      socket.emit('team:join', id);
+    });
+    socket.on('disconnect', () => setConnected(false));
     socket.on('chat:message', (msg) => {
       if (msg.channel === channel) {
         setMessages((prev) => (prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]));
@@ -37,18 +51,28 @@ export default function TeamChat() {
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
-    const { data } = await api.post(`/chat/${id}`, { text, channel });
-    setMessages((prev) => (prev.some((m) => m._id === data.message._id) ? prev : [...prev, data.message]));
-    setText('');
+    setError('');
+    try {
+      const { data } = await api.post(`/chat/${id}`, { text, channel });
+      setMessages((prev) => (prev.some((m) => m._id === data.message._id) ? prev : [...prev, data.message]));
+      setText('');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not send message.');
+    }
   };
 
   return (
     <div className="container animate-up">
-      <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr 220px', gap: 32, alignItems: 'start' }}>
+      <div className="grid-chat">
         {/* Left: Team & Members */}
         <div>
           <Link to={`/teams/${id}`} className="cap">{team?.name || 'Team'}</Link>
-          <h1 style={{ fontSize: 40, margin: '6px 0 20px' }}>Chat</h1>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <h1 style={{ fontSize: 'clamp(32px, 4vw, 40px)', margin: '6px 0 20px' }}>Chat</h1>
+            <span className="cap" style={{ fontSize: 10, color: connected ? 'var(--ink-soft)' : 'var(--accent)' }}>
+              {connected ? 'Live' : 'Syncing'}
+            </span>
+          </div>
           <div className="cap" style={{ marginBottom: 10 }}>Members · {team?.members?.length || 0}</div>
           {(team?.members || []).map((m, idx) => {
             const initials = (m.name || 'U').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
@@ -81,17 +105,22 @@ export default function TeamChat() {
         </div>
 
         {/* Center: AI Summary + Messages + Input */}
-        <div style={{ display: 'flex', flexDirection: 'column', height: 560 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', height: 'min(560px, 68vh)', minWidth: 0 }}>
+          {error && <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 12, fontSize: 13 }}>{error}</div>}
           <div style={{ background: 'var(--dark-card)', color: 'var(--dark-card-text)', padding: '14px 18px', display: 'flex', gap: 14, alignItems: 'center', marginBottom: 16 }}>
             <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#E0322D', flex: 'none' }} />
-            <div style={{ fontSize: 14, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 14, lineHeight: 1.45, minWidth: 0, overflowWrap: 'anywhere' }}>
               <span className="cap" style={{ color: 'inherit', opacity: 0.75 }}>Team Channel · #{channel}</span><br />
               {team?.description || 'Real-time Socket.IO chat saved to MongoDB.'}
             </div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingRight: 6 }}>
-            {messages.map((m) => {
+            {loading ? (
+              <p className="cap">Loading messages...</p>
+            ) : messages.length === 0 ? (
+              <p style={{ fontSize: 14, color: 'var(--ink-muted)' }}>No messages in #{channel} yet. Start the conversation below.</p>
+            ) : messages.map((m) => {
               const isMe = String(m.sender?._id || m.sender) === String(user?._id);
               const initials = (m.sender?.name || 'M').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
               return (
@@ -104,8 +133,8 @@ export default function TeamChat() {
                   <div
                     style={
                       isMe
-                        ? { fontSize: 15, lineHeight: 1.5, background: 'var(--dark-card)', color: 'var(--dark-card-text)', padding: '12px 16px' }
-                        : { fontSize: 15, lineHeight: 1.5 }
+                        ? { fontSize: 15, lineHeight: 1.5, background: 'var(--dark-card)', color: 'var(--dark-card-text)', padding: '12px 16px', maxWidth: '82%', overflowWrap: 'anywhere' }
+                        : { fontSize: 15, lineHeight: 1.5, maxWidth: '82%', overflowWrap: 'anywhere' }
                     }
                   >
                     {!isMe && (

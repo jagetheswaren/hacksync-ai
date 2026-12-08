@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import '@livekit/components-styles';
-import api from '../api/client';
+import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import DocumentViewer from '../components/DocumentViewer';
 
@@ -22,6 +22,7 @@ export default function LiveMeeting() {
   const [msg, setMsg] = useState('');
   const [camOn, setCamOn] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [participants, setParticipants] = useState([]);
 
   // Presentation sync state
   const [activeFile, setActiveFile] = useState(null);
@@ -60,6 +61,7 @@ export default function LiveMeeting() {
         const m = r.data.meeting;
         setMeeting(m);
         setNotes(m.notes || '');
+        setParticipants(m.activeParticipants || []);
         if (m.activePresentation?.fileId) {
           setActiveFile({
             _id: m.activePresentation.fileId,
@@ -87,7 +89,8 @@ export default function LiveMeeting() {
 
     fetchToken();
 
-    const socket = io('/', { withCredentials: true });
+    if (isStaticDemoMode()) return undefined;
+    const socket = io(getSocketOrigin(), { withCredentials: true });
     socketRef.current = socket;
 
     const joinRoom = () => {
@@ -117,6 +120,16 @@ export default function LiveMeeting() {
 
     socket.on('meeting:slide', ({ slide: s }) => {
       setSlide(s || 1);
+    });
+
+    socket.on('meeting:participants', ({ participants: list }) => {
+      setParticipants(Array.isArray(list) ? list : []);
+    });
+
+    socket.on('meeting:ended', ({ endedAt }) => {
+      setMeeting((prev) => (prev ? { ...prev, status: 'ended', endedAt } : prev));
+      setLkConnected(false);
+      setParticipants([]);
     });
 
     return () => {
@@ -168,23 +181,51 @@ export default function LiveMeeting() {
   };
 
   const toggleCam = async () => {
+    setLkError('');
     if (camOn) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
       setCamOn(false);
       return;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    streamRef.current = stream;
-    if (videoRef.current) videoRef.current.srcObject = stream;
-    setCamOn(true);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setLkError('Camera and microphone APIs are unavailable in this browser context.');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setCamOn(true);
+    } catch (err) {
+      setLkError(
+        err?.name === 'NotAllowedError'
+          ? 'Camera/microphone permission was denied. Allow access in browser site settings and retry.'
+          : err?.message || 'Could not start camera and microphone.'
+      );
+    }
   };
 
   const shareScreen = async () => {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-    streamRef.current = stream;
-    if (videoRef.current) videoRef.current.srcObject = stream;
-    setSharing(true);
+    setLkError('');
+    try {
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        setLkError('Screen sharing is not supported in this browser.');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setSharing(true);
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        setLkError(
+          err?.name === 'NotAllowedError'
+            ? 'Screen sharing permission was denied.'
+            : err?.message || 'Could not start screen share.'
+        );
+      }
+    }
   };
 
   const sendChat = (e) => {
@@ -204,12 +245,39 @@ export default function LiveMeeting() {
     setTimeout(() => setNotesSaved(''), 2000);
   };
 
+  const endMeeting = async () => {
+    if (!meeting) return;
+    const { data } = await api.put(`/meetings/${meeting._id}/end`);
+    setMeeting((prev) => ({ ...prev, status: data.meeting.status, endedAt: data.meeting.endedAt }));
+    setLkConnected(false);
+  };
+
   return (
     <div className="container animate-up">
-      <p className="cap"><span className="live-dot" style={{ marginRight: 8 }} />Live Meeting Room · {meeting?.meetingCode || meetingId}</p>
-      <h1 style={{ fontSize: 36, margin: '6px 0 20px' }}>{meeting?.title || 'Team Sync'}</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+        <div>
+          <p className="cap">
+            <span className="live-dot" style={{ marginRight: 8 }} />
+            {meeting?.status === 'ended' ? 'Ended Meeting' : 'Live Meeting Room'} · {meeting?.meetingCode || meetingId}
+          </p>
+          <h1 style={{ fontSize: 36, margin: '6px 0 0' }}>{meeting?.title || 'Team Sync'}</h1>
+          {participants.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <span className="cap">In room:</span>
+              {participants.map((p, idx) => (
+                <span key={p.user || idx} className="tag">{p.name}</span>
+              ))}
+            </div>
+          )}
+        </div>
+        {canPresent && meeting?.status !== 'ended' && (
+          <button type="button" onClick={endMeeting} className="btn btn-outline btn-sm">
+            End Meeting
+          </button>
+        )}
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20 }}>
+      <div className="grid-split-16">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="card">
             {lkError && (
