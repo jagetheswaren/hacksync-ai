@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const mongoSanitize = require('express-mongo-sanitize');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
@@ -373,13 +374,23 @@ app.use((req, res, next) => {
 });
 
 app.get('/api/health', (req, res) => {
+  const dbConnected = mongoose.connection.readyState === 1;
   res.json({
     status: 'ok',
     service: 'HackSync AI Backend',
+    database: dbConnected ? 'connected' : 'disconnected',
     integrations: {
       gemini: Boolean(process.env.GEMINI_API_KEY),
-      cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY),
-      livekit: Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY),
+      cloudinary: Boolean(
+        process.env.CLOUDINARY_CLOUD_NAME &&
+          process.env.CLOUDINARY_API_KEY &&
+          process.env.CLOUDINARY_API_SECRET
+      ),
+      livekit: Boolean(
+        process.env.LIVEKIT_URL &&
+          process.env.LIVEKIT_API_KEY &&
+          process.env.LIVEKIT_API_SECRET
+      ),
       github: Boolean(process.env.GITHUB_TOKEN || (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET)),
       resend: Boolean(process.env.RESEND_API_KEY),
       sentry: Boolean(process.env.SENTRY_DSN),
