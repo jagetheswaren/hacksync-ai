@@ -4,6 +4,9 @@
   "description": "HackSync AI - MERN Stack Hackathon Management Platform Backend",
   "main": "server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",

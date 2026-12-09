@@ -86,6 +86,6 @@
 ## 4. Recommended Branch Protection Rules for `main`
 
 Enable in **GitHub -> Settings -> Branches -> Add branch protection rule** (or Ruleset) for `main`:
-1. **Require a pull request before merging** (`Required approvals: 1`).
+1. **Require a pull request before merging** (`Required approvals: 0` for a solo maintainer so you do not lock yourself out, or enable admin bypass).
 2. **Require status checks to pass before merging** + **Require branches to be up to date before merging** (`backend-and-frontend` from `.github/workflows/ci.yml`).
 3. **Do not allow bypassing** / **Block force pushes** / **Restrict deletions**.
