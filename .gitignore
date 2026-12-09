@@ -4,4 +4,9 @@ node_modules/
 !.env.example
 uploads/
 dist/
+coverage/
+logs/
+*.log
+playwright-report/
+test-results/
 .DS_Store
