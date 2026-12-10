@@ -5,6 +5,8 @@ const {
   updateUserRole,
   suspendUser,
   getAuditLogs,
+  getReports,
+  updateReport,
 } = require('../controllers/adminController');
 const { protect } = require('../middleware/auth');
 const { authorize } = require('../middleware/role');
@@ -15,5 +17,7 @@ router.get('/teams', getAdminTeams);
 router.get('/audit-logs', getAuditLogs);
 router.put('/users/:id/role', updateUserRole);
 router.put('/users/:id/suspend', suspendUser);
+router.get('/reports', getReports);
+router.put('/reports/:id', updateReport);
 
 module.exports = router;

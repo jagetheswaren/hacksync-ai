@@ -8,6 +8,7 @@ const Submission = require('../models/Submission');
 const Event = require('../models/Event');
 const Notification = require('../models/Notification');
 const AiLog = require('../models/AiLog');
+const Report = require('../models/Report');
 const { uploadImageBuffer, deleteStoredAsset } = require('../config/cloudinary');
 const { IMAGE_TYPES, validateFileEntry } = require('../utils/fileValidation');
 const { isValidObjectId, escapeRegex, parsePagination, updateUserSchema, firstZodMessage } = require('../utils/validation');
@@ -214,6 +215,57 @@ exports.deleteUser = async (req, res, next) => {
     await user.deleteOne();
 
     res.json({ message: 'User deleted.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+exports.exportMyData = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const [user, teams, tasks, messages, files, notifications] = await Promise.all([
+      User.findById(userId).select('-password -emailVerificationTokenHash -passwordResetTokenHash -githubAccessToken'),
+      Team.find({ members: userId }).select('name description event role createdAt'),
+      Task.find({ $or: [{ createdBy: userId }, { assignedTo: userId }] }).select('title status priority team createdAt'),
+      Message.find({ sender: userId }).select('team channel text createdAt').limit(500),
+      File.find({ uploadedBy: userId }).select('originalName fileCategory size team createdAt'),
+      Notification.find({ user: userId }).select('type title message read createdAt').limit(200),
+    ]);
+    res.setHeader('Content-Disposition', 'attachment; filename="hacksync-data-export.json"');
+    res.json({
+      exportedAt: new Date().toISOString(),
+      user,
+      teams,
+      tasks,
+      messages,
+      files,
+      notifications,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.reportAbuse = async (req, res, next) => {
+  try {
+    const { targetType, targetId, team, reason } = req.body || {};
+    if (!['message', 'file', 'user'].includes(targetType)) {
+      return res.status(400).json({ message: 'Invalid report targetType.' });
+    }
+    const cleanTargetId = String(targetId || '').trim();
+    const cleanReason = String(reason || '').trim().slice(0, 500);
+    if (!cleanTargetId || !cleanReason) {
+      return res.status(400).json({ message: 'targetId and reason are required.' });
+    }
+    const report = await Report.create({
+      reporter: req.user._id,
+      targetType,
+      targetId: cleanTargetId,
+      team: team && isValidObjectId(String(team)) ? team : null,
+      reason: cleanReason,
+    });
+    res.status(201).json({ report });
   } catch (err) {
     next(err);
   }

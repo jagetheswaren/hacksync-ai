@@ -5,6 +5,7 @@ const Submission = require('../models/Submission');
 const AiLog = require('../models/AiLog');
 const EmailLog = require('../models/EmailLog');
 const AuditLog = require('../models/AuditLog');
+const Report = require('../models/Report');
 const { isValidObjectId } = require('../utils/validation');
 
 exports.getStats = async (req, res, next) => {
@@ -172,6 +173,47 @@ exports.getAuditLogs = async (req, res, next) => {
       .sort('-createdAt')
       .limit(50);
     res.json({ logs });
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+exports.getReports = async (req, res, next) => {
+  try {
+    const reports = await Report.find()
+      .populate('reporter', 'name email role')
+      .populate('reviewedBy', 'name role')
+      .sort('-createdAt')
+      .limit(100);
+    res.json({ reports });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateReport = async (req, res, next) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid report ID format.' });
+    }
+    const { status, resolutionNote } = req.body || {};
+    if (!['open', 'reviewed', 'resolved', 'dismissed'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid report status.' });
+    }
+    const report = await Report.findByIdAndUpdate(
+      req.params.id,
+      {
+        $set: {
+          status,
+          resolutionNote: String(resolutionNote || '').trim().slice(0, 500),
+          reviewedBy: req.user._id,
+        },
+      },
+      { new: true }
+    ).populate('reporter', 'name email role');
+    if (!report) return res.status(404).json({ message: 'Report not found.' });
+    res.json({ report });
   } catch (err) {
     next(err);
   }

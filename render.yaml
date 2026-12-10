@@ -24,6 +24,14 @@ services:
         value: gemini-flash-latest
       - key: AI_DAILY_QUOTA
         value: 50
+      - key: AI_GLOBAL_DAILY_QUOTA
+        value: 500
+      - key: COOKIE_DOMAIN
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "true"
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

@@ -1,6 +1,12 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+function isTokenVersionValid(decoded, user) {
+  const userVer = Number(user.tokenVersion || 0);
+  if (userVer === 0 && decoded.v === undefined) return true;
+  return Number(decoded.v) === userVer;
+}
+
 /**
  * Verify JWT stored in HttpOnly cookie (or Bearer token header) and attach req.user.
  */
@@ -22,6 +28,9 @@ async function protect(req, res, next) {
     }
     if (user.suspended) {
       return res.status(403).json({ message: 'Account suspended. Contact an organizer.' });
+    }
+    if (!isTokenVersionValid(decoded, user)) {
+      return res.status(401).json({ message: 'Session has been revoked. Please log in again.' });
     }
 
     req.user = user;
@@ -45,11 +54,30 @@ async function optionalAuth(req, res, next) {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(decoded.id).select('-password');
-    if (user && !user.suspended) req.user = user;
+    if (user && !user.suspended && isTokenVersionValid(decoded, user)) {
+      req.user = user;
+    }
   } catch {
     // Invalid public-session cookies must not make public content unavailable.
   }
   return next();
 }
 
-module.exports = { protect, optionalAuth };
+/**
+ * Require verified email before costly actions (AI, file uploads) when email verification is enforced.
+ */
+function requireVerifiedEmail(req, res, next) {
+  const enforced =
+    process.env.REQUIRE_EMAIL_VERIFICATION === 'true' ||
+    (process.env.NODE_ENV === 'production' && Boolean((process.env.RESEND_API_KEY || '').trim()));
+
+  if (enforced && !req.user?.emailVerified) {
+    return res.status(403).json({
+      message: 'Please verify your email address before using this feature.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+  }
+  return next();
+}
+
+module.exports = { protect, optionalAuth, requireVerifiedEmail, isTokenVersionValid };

@@ -27,7 +27,20 @@ const UPLOADS_ROOT = path.join(__dirname, '..', 'uploads');
  * Upload an image buffer (for avatars/submissions) using Cloudinary when configured,
  * or local disk storage (never oversized data URIs in MongoDB for team files).
  */
+function assertStorageAvailable() {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !isCloudinaryConfigured() &&
+    process.env.ALLOW_LOCAL_UPLOADS !== 'true'
+  ) {
+    const err = new Error('Cloudinary storage is required in production.');
+    err.statusCode = 503;
+    throw err;
+  }
+}
+
 async function uploadImageBuffer(buffer, mimetype, folder = 'hacksync') {
+  assertStorageAvailable();
   if (!isCloudinaryConfigured()) {
     const base64 = buffer.toString('base64');
     return {
@@ -54,6 +67,7 @@ async function uploadImageBuffer(buffer, mimetype, folder = 'hacksync') {
  * or to gitignored local disk storage (never storing large base64 data URIs in MongoDB).
  */
 async function uploadTeamAsset({ buffer, originalName, category, teamId }) {
+  assertStorageAvailable();
   const safeExt = path.extname(originalName || '').toLowerCase();
 
   if (isCloudinaryConfigured()) {
