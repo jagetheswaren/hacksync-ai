@@ -4,10 +4,18 @@ updates:
     directory: "/backend"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "mongoose"
+        versions: [">= 9.0.0"]
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "@vitejs/plugin-react"
+        versions: [">= 6.0.0"]
+      - dependency-name: "vite"
+        versions: [">= 8.0.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

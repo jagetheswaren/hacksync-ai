@@ -4,11 +4,15 @@
   "description": "HackSync AI - MERN Stack Hackathon Management Platform Backend",
   "main": "server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node utils/seed.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:coverage": "jest --runInBand --coverage"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

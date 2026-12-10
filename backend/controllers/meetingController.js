@@ -120,11 +120,38 @@ exports.updateMeetingNotes = async (req, res, next) => {
     const access = await hasTeamAccess(meeting.team, req.user);
     if (access.error) return res.status(access.error.status).json({ message: access.error.message });
 
+    if (status !== undefined) {
+      const canManageLifecycle =
+        String(meeting.host) === String(req.user._id) ||
+        String(access.team.leader) === String(req.user._id) ||
+        req.user.role === 'organizer';
+      if (!canManageLifecycle) {
+        return res.status(403).json({ message: 'Only the host, team leader, or organizer can change meeting status.' });
+      }
+      if (meeting.status === 'ended' && status !== 'ended') {
+        return res.status(409).json({ message: 'Ended meetings cannot be reopened. Start a new meeting instead.' });
+      }
+      meeting.status = status;
+      if (status === 'ended') {
+        meeting.endedAt = meeting.endedAt || new Date();
+        meeting.activeParticipants = [];
+      }
+    }
+
     if (notes !== undefined) meeting.notes = notes;
     if (Array.isArray(actionItems)) meeting.actionItems = actionItems;
-    if (status !== undefined) meeting.status = status;
     if (slidesUrl !== undefined) meeting.slidesUrl = slidesUrl;
     await meeting.save();
+
+    if (status === 'ended') {
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`meeting:${meeting.meetingCode}`).emit('meeting:ended', {
+          meetingId: String(meeting._id),
+          endedAt: meeting.endedAt,
+        });
+      }
+    }
 
     res.json({ meeting });
   } catch (err) {
