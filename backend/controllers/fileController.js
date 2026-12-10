@@ -45,6 +45,12 @@ exports.uploadTeamFile = async (req, res, next) => {
     const access = await requireTeamAccess(teamId, req.user);
     if (access.error) return res.status(access.error.status).json({ message: access.error.message });
 
+        const maxTeamFiles = Number(process.env.MAX_TEAM_FILES || 50);
+    const existingCount = await File.countDocuments({ team: teamId });
+    if (existingCount >= maxTeamFiles) {
+      return res.status(400).json({ message: `Team file limit reached (${maxTeamFiles} files). Delete unused files first.` });
+    }
+
     if (!req.file) return res.status(400).json({ message: 'Please attach a file to upload.' });
 
     const check = validateFileEntry(req.file);

@@ -4,6 +4,7 @@ const {
   login,
   logout,
   getMe,
+  getSession,
   verifyEmail,
   resendVerification,
   forgotPassword,
@@ -17,6 +18,7 @@ const { authLimiter } = require('../middleware/rateLimit');
 router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
 router.post('/logout', logout);
+router.get('/session', getSession);
 router.get('/me', protect, getMe);
 router.post('/verify-email/:token', authLimiter, verifyEmail);
 router.post('/resend-verification', protect, authLimiter, resendVerification);

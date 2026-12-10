@@ -59,6 +59,15 @@ function decryptToken(payload) {
   }
 }
 
+function oauthCookieOpts() {
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieDomain = (process.env.COOKIE_DOMAIN || '').trim();
+  if (isProd && cookieDomain) {
+    return { httpOnly: true, secure: true, sameSite: 'lax', domain: cookieDomain };
+  }
+  return { httpOnly: true, secure: isProd, sameSite: isProd ? 'none' : 'lax' };
+}
+
 router.get('/status', protect, (req, res) => {
   const oauthConfigured = Boolean(
     (process.env.GITHUB_CLIENT_ID || '').trim() &&
@@ -81,13 +90,7 @@ router.get('/oauth/start', protect, (req, res) => {
   }
 
   const state = crypto.randomBytes(24).toString('hex');
-  const isProd = process.env.NODE_ENV === 'production';
-  res.cookie('github_oauth_state', state, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
-    maxAge: 10 * 60 * 1000,
-  });
+  res.cookie('github_oauth_state', state, { ...oauthCookieOpts(), maxAge: 10 * 60 * 1000 });
 
   const redirectUri =
     process.env.GITHUB_CALLBACK_URL ||
@@ -111,12 +114,7 @@ router.get('/oauth/callback', protect, async (req, res, next) => {
 
     const { code, state } = req.query;
     const savedState = req.cookies?.github_oauth_state;
-    const isProd = process.env.NODE_ENV === 'production';
-    res.clearCookie('github_oauth_state', {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
-    });
+    res.clearCookie('github_oauth_state', oauthCookieOpts());
 
     if (!code || !state || !savedState || state !== savedState) {
       return res.status(400).json({ message: 'Invalid GitHub OAuth state or authorization code.' });

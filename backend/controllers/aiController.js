@@ -1,3 +1,4 @@
+const { z } = require('zod');
 const AiLog = require('../models/AiLog');
 const Event = require('../models/Event');
 const Team = require('../models/Team');
@@ -21,14 +22,49 @@ function getDailyQuotaLimit() {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 50;
 }
 
+function getGlobalDailyQuotaLimit() {
+  const n = Number(process.env.AI_GLOBAL_DAILY_QUOTA || 500);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 500;
+}
+
 async function getUserUsageToday(userId) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   return AiLog.countDocuments({ user: userId, createdAt: { $gte: since } });
 }
 
+async function getGlobalUsageToday() {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return AiLog.countDocuments({ createdAt: { $gte: since } });
+}
+
+const aiPlannedTaskSchema = z.object({
+  title: z.string().trim().min(1).max(140),
+  description: z.string().trim().max(1500).optional().default(''),
+  priority: z.enum(['low', 'medium', 'high']).optional().default('medium'),
+});
+const aiPlannedTasksOutputSchema = z.array(aiPlannedTaskSchema).min(1).max(8);
+
 async function enforceDailyQuota(userId, res) {
-  const limit = getDailyQuotaLimit();
-  const used = await getUserUsageToday(userId);
+  const [limit, globalLimit, used, globalUsed] = await Promise.all([
+    Promise.resolve(getDailyQuotaLimit()),
+    Promise.resolve(getGlobalDailyQuotaLimit()),
+    getUserUsageToday(userId),
+    getGlobalUsageToday(),
+  ]);
+
+  if (globalUsed >= Math.floor(globalLimit * 0.8) && globalUsed < globalLimit) {
+    console.warn(`[AI_QUOTA_ALERT] Global AI usage reached ${globalUsed}/${globalLimit} (80%+ threshold).`);
+  }
+
+  if (globalUsed >= globalLimit) {
+    res.status(429).json({
+      message: 'Platform daily AI capacity reached. Please try again later.',
+      globalUsedToday: globalUsed,
+      globalDailyLimit: globalLimit,
+    });
+    return false;
+  }
+
   if (used >= limit) {
     res.status(429).json({
       message: `Daily AI quota reached (${used}/${limit} requests in the last 24 hours).`,
@@ -198,17 +234,27 @@ exports.planTasks = async (req, res, next) => {
     });
 
     const parsed = parseJsonSafely(result.text, [
-      { title: 'Review AI Plan', description: result.text, priority: 'medium' },
+      { title: 'Review AI Plan', description: String(result.text || '').slice(0, 1500), priority: 'medium' },
     ]);
-    const planned = Array.isArray(parsed) ? parsed : [parsed];
+    const rawArray = Array.isArray(parsed) ? parsed.slice(0, 8) : [parsed];
+    const validatedPlan = aiPlannedTasksOutputSchema.safeParse(rawArray);
+    const planned = validatedPlan.success
+      ? validatedPlan.data
+      : [
+          {
+            title: 'Review AI Plan',
+            description: String(result.text || '').slice(0, 1500),
+            priority: 'medium',
+          },
+        ];
 
     const savedTasks = [];
     if (team) {
-      for (const item of planned.slice(0, 8)) {
+      for (const item of planned) {
         const created = await Task.create({
-          title: String(item.title || 'Untitled Task').slice(0, 140),
-          description: String(item.description || '').slice(0, 1500),
-          priority: ['low', 'medium', 'high'].includes(item.priority) ? item.priority : 'medium',
+          title: item.title,
+          description: item.description,
+          priority: item.priority,
           status: 'todo',
           team: team._id,
           createdBy: req.user._id,

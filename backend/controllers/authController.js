@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { isTokenVersionValid } = require('../middleware/auth');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
 const {
   registerSchema,
@@ -13,20 +14,68 @@ const {
   getPrimaryClientUrl,
 } = require('../utils/validation');
 
-function signToken(id) {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+const MAX_FAILED_LOGINS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000;
+
+function signToken(id, tokenVersion = 0) {
+  return jwt.sign({ id, v: tokenVersion }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 }
 
 function cookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
+  const cookieDomain = (process.env.COOKIE_DOMAIN || '').trim();
+  if (isProd && cookieDomain) {
+    return {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      domain: cookieDomain,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    };
+  }
   return {
     httpOnly: true,
     secure: isProd,
     sameSite: isProd ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };
+}
+
+function clearCookieOptions() {
+  const opts = cookieOptions();
+  delete opts.maxAge;
+  return opts;
+}
+
+async function verifyTurnstile(req) {
+  const secret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
+  if (!secret) return { ok: true };
+
+  const token = String(req.body?.cfTurnstileToken || '').trim();
+  if (!token) {
+    return { ok: false, message: 'Please complete the human verification challenge.' };
+  }
+
+  try {
+    const form = new URLSearchParams();
+    form.append('secret', secret);
+    form.append('response', token);
+    if (req.ip) form.append('remoteip', req.ip);
+
+    const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: form,
+    });
+    const data = await resp.json();
+    if (!data?.success) {
+      return { ok: false, message: 'Human verification failed. Please retry.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: 'Verification service unavailable. Please try again.' };
+  }
 }
 
 function hashToken(rawToken) {
@@ -48,6 +97,11 @@ exports.register = async (req, res, next) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: firstZodMessage(parsed.error, 'Name, email, and password are required.') });
+    }
+
+    const turnstile = await verifyTurnstile(req);
+    if (!turnstile.ok) {
+      return res.status(400).json({ message: turnstile.message });
     }
 
     const { name, email, password, skills } = parsed.data;
@@ -81,7 +135,7 @@ exports.register = async (req, res, next) => {
       verifyUrl: buildClientLink(`/verify-email/${raw}`),
     });
 
-    const token = signToken(user._id);
+    const token = signToken(user._id, user.tokenVersion || 0);
     res.cookie('token', token, cookieOptions());
 
     const safeUser = user.toObject();
@@ -91,6 +145,8 @@ exports.register = async (req, res, next) => {
     delete safeUser.passwordResetTokenHash;
     delete safeUser.passwordResetExpires;
     delete safeUser.githubAccessToken;
+    delete safeUser.failedLoginAttempts;
+    delete safeUser.lockUntil;
 
     res.status(201).json({
       user: safeUser,
@@ -111,38 +167,92 @@ exports.login = async (req, res, next) => {
       return res.status(400).json({ message: firstZodMessage(parsed.error, 'Email and password are required.') });
     }
 
+    const turnstile = await verifyTurnstile(req);
+    if (!turnstile.ok) {
+      return res.status(400).json({ message: turnstile.message });
+    }
+
     const { email, password } = parsed.data;
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select(
+      '+password +failedLoginAttempts +lockUntil'
+    );
+
+    if (user?.lockUntil && new Date(user.lockUntil) > new Date()) {
+      const waitMins = Math.max(1, Math.ceil((new Date(user.lockUntil) - Date.now()) / 60000));
+      return res.status(429).json({
+        message: `Account temporarily locked due to repeated failed attempts. Try again in ${waitMins} minute(s).`,
+      });
+    }
+
     if (!user || !(await user.comparePassword(password))) {
+      if (user) {
+        const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+        const lockUpdates = { failedLoginAttempts: nextAttempts };
+        if (nextAttempts >= MAX_FAILED_LOGINS) {
+          lockUpdates.lockUntil = new Date(Date.now() + LOCK_DURATION_MS);
+          lockUpdates.failedLoginAttempts = 0;
+        }
+        await User.updateOne({ _id: user._id }, { $set: lockUpdates });
+      }
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
+
     if (user.suspended) {
       return res.status(403).json({ message: 'Account suspended. Contact an organizer.' });
     }
 
-    const token = signToken(user._id);
+    if (user.failedLoginAttempts || user.lockUntil) {
+      await User.updateOne({ _id: user._id }, { $set: { failedLoginAttempts: 0, lockUntil: null } });
+    }
+
+    const token = signToken(user._id, user.tokenVersion || 0);
     res.cookie('token', token, cookieOptions());
 
     const safeUser = user.toObject();
     delete safeUser.password;
+    delete safeUser.failedLoginAttempts;
+    delete safeUser.lockUntil;
     res.json({ user: safeUser });
   } catch (err) {
     next(err);
   }
 };
 
-exports.logout = (req, res) => {
-  const isProd = process.env.NODE_ENV === 'production';
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
-  });
+exports.logout = async (req, res) => {
+  try {
+    const rawToken = req.cookies?.token;
+    if (rawToken) {
+      const decoded = jwt.verify(rawToken, process.env.JWT_SECRET);
+      if (decoded?.id) {
+        await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+      }
+    }
+  } catch {
+    // Clearing cookie must succeed even if token is expired or invalid
+  }
+  res.clearCookie('token', clearCookieOptions());
   res.json({ message: 'Logged out successfully.' });
 };
 
 exports.getMe = async (req, res) => {
   res.json({ user: req.user });
+};
+
+exports.getSession = async (req, res) => {
+  try {
+    const token = req.cookies?.token;
+    if (!token) {
+      return res.json({ authenticated: false, user: null });
+    }
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('-password');
+    if (!user || user.suspended || !isTokenVersionValid(decoded, user)) {
+      return res.json({ authenticated: false, user: null });
+    }
+    return res.json({ authenticated: true, user });
+  } catch {
+    return res.json({ authenticated: false, user: null });
+  }
 };
 
 exports.verifyEmail = async (req, res, next) => {
@@ -216,6 +326,11 @@ exports.forgotPassword = async (req, res, next) => {
       return res.status(400).json({ message: firstZodMessage(parsed.error, 'Valid email is required.') });
     }
 
+    const turnstile = await verifyTurnstile(req);
+    if (!turnstile.ok) {
+      return res.status(400).json({ message: turnstile.message });
+    }
+
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail });
 
@@ -265,6 +380,9 @@ exports.resetPassword = async (req, res, next) => {
     user.password = parsed.data.password;
     user.passwordResetTokenHash = null;
     user.passwordResetExpires = null;
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
     res.json({ message: 'Password has been reset successfully. You can now log in.' });
@@ -290,7 +408,11 @@ exports.changePassword = async (req, res, next) => {
     }
 
     user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
+
+    const freshToken = signToken(user._id, user.tokenVersion);
+    res.cookie('token', freshToken, cookieOptions());
 
     res.json({ message: 'Password updated successfully.' });
   } catch (err) {

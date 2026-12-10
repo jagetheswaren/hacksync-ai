@@ -11,6 +11,7 @@ const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
 const { errorHandler } = require('./middleware/error');
+const { isTokenVersionValid } = require('./middleware/auth');
 const { processUpcomingDeadlineReminders } = require('./services/reminderService');
 const Team = require('./models/Team');
 const Meeting = require('./models/Meeting');
@@ -63,7 +64,7 @@ const io = new Server(server, {
 });
 app.set('io', io);
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   try {
     const rawCookie = socket.handshake.headers.cookie || '';
     const tokenPair = rawCookie
@@ -73,6 +74,10 @@ io.use((socket, next) => {
     const token = tokenPair ? decodeURIComponent(tokenPair.slice('token='.length)) : null;
     if (!token) return next(new Error('Unauthorized socket connection'));
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('suspended tokenVersion');
+    if (!user || user.suspended || !isTokenVersionValid(decoded, user)) {
+      return next(new Error('Unauthorized or revoked socket session'));
+    }
     socket.userId = decoded.id;
     next();
   } catch {
@@ -88,6 +93,10 @@ const WHITEBOARD_MAX_COORD = 2000;
 io.on('connection', (socket) => {
   let wbWindowStart = Date.now();
   let wbEventCount = 0;
+  let chatWindowStart = Date.now();
+  let chatEventCount = 0;
+  let sigWindowStart = Date.now();
+  let sigEventCount = 0;
 
   if (socket.userId) {
     socket.join(`user:${String(socket.userId)}`);
@@ -237,6 +246,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('meeting:signal', ({ to, signal, user } = {}) => {
+    const sigNow = Date.now();
+    if (sigNow - sigWindowStart >= 5000) { sigWindowStart = sigNow; sigEventCount = 0; }
+    sigEventCount += 1;
+    if (sigEventCount > 60) return;
     if (typeof to !== 'string' || !to) return;
     const targetSocket = io.sockets.sockets.get(to);
     if (!targetSocket) return;
@@ -249,6 +262,10 @@ io.on('connection', (socket) => {
 
   socket.on('meeting:chat', async ({ meetingId, message } = {}) => {
     try {
+      const cNow = Date.now();
+      if (cNow - chatWindowStart >= 10000) { chatWindowStart = cNow; chatEventCount = 0; }
+      chatEventCount += 1;
+      if (chatEventCount > 10) return;
       const ctx = await resolveAuthorizedMeeting(meetingId);
       if (!ctx || !socket.rooms.has(ctx.roomKey)) return;
       const text = String(message?.text || '').trim().slice(0, 1000);
@@ -427,6 +444,11 @@ function validateProductionEnv() {
     missing.push('JWT_SECRET');
   }
   if (!process.env.CLIENT_URL) missing.push('CLIENT_URL');
+  if (process.env.ALLOW_LOCAL_UPLOADS !== 'true') {
+    if (!process.env.CLOUDINARY_CLOUD_NAME) missing.push('CLOUDINARY_CLOUD_NAME');
+    if (!process.env.CLOUDINARY_API_KEY) missing.push('CLOUDINARY_API_KEY');
+    if (!process.env.CLOUDINARY_API_SECRET) missing.push('CLOUDINARY_API_SECRET');
+  }
   if (missing.length > 0) {
     console.error(`Missing required production environment variables: ${missing.join(', ')}`);
     process.exit(1);

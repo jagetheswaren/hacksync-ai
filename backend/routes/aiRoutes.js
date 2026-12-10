@@ -10,10 +10,11 @@ const {
   generateDocument,
   codeReview,
 } = require('../controllers/aiController');
-const { protect } = require('../middleware/auth');
+const { protect, requireVerifiedEmail } = require('../middleware/auth');
 const { aiLimiter } = require('../middleware/rateLimit');
 
 router.use(protect);
+router.use(requireVerifiedEmail);
 router.get('/usage', getUsage);
 router.use(aiLimiter);
 router.post('/chat', chat);
