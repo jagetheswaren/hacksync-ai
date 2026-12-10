@@ -1,0 +1,1062 @@
+{
+  "timestamp": "2026-12-10T04:26:11.185Z",
+  "routes": [
+    {
+      "role": "public",
+      "route": "/",
+      "finalUrl": "/",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "public",
+      "route": "/login",
+      "finalUrl": "/login",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "public",
+      "route": "/register",
+      "finalUrl": "/register",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "public",
+      "route": "/forgot-password",
+      "finalUrl": "/forgot-password",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "public",
+      "route": "/events",
+      "finalUrl": "/events",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "public",
+      "route": "/showcase",
+      "finalUrl": "/showcase",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        },
+        {
+          "url": "http://localhost:5173/api/auth/me",
+          "status": 401
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/dashboard",
+      "finalUrl": "/dashboard",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams",
+      "finalUrl": "/teams",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/new",
+      "finalUrl": "/teams/new",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/requests",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/requests",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/board",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/board",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/chat",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/chat",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/files",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/files",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/workspace",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/workspace",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/github/repos?owner=hacksync-demo&repo=campuspulse-ai",
+          "status": 403
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/meetings",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/meetings",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/teams/6b1a2e3b20f8ecfede216d87/submit",
+      "finalUrl": "/teams/6b1a2e3b20f8ecfede216d87/submit",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [
+        {
+          "url": "http://localhost:5173/api/github/repos?owner=hacksync-demo&repo=campuspulse-ai",
+          "status": 403
+        },
+        {
+          "url": "http://localhost:5173/api/github/repos?owner=hacksync-demo&repo=campuspulse-ai",
+          "status": 403
+        }
+      ],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/ai",
+      "finalUrl": "/ai",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "leader",
+      "route": "/profile",
+      "finalUrl": "/profile",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "organizer",
+      "route": "/admin",
+      "finalUrl": "/admin",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "organizer",
+      "route": "/admin/users",
+      "finalUrl": "/admin/users",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "organizer",
+      "route": "/admin/events",
+      "finalUrl": "/admin/events",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "organizer",
+      "route": "/dashboard",
+      "finalUrl": "/dashboard",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "organizer",
+      "route": "/events/6b1a2e3b20f8ecfede216d83",
+      "finalUrl": "/events/6b1a2e3b20f8ecfede216d83",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "judge",
+      "route": "/judge",
+      "finalUrl": "/judge",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "judge",
+      "route": "/showcase",
+      "finalUrl": "/showcase",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "student",
+      "route": "/dashboard",
+      "finalUrl": "/dashboard",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "student",
+      "route": "/teams",
+      "finalUrl": "/teams",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    },
+    {
+      "role": "student",
+      "route": "/profile",
+      "finalUrl": "/profile",
+      "consoleErrors": [],
+      "consoleWarningsCount": 0,
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "largeRequests": [
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=cc3cc0b6",
+          "bytes": 1113652
+        },
+        {
+          "url": "http://localhost:5173/node_modules/.vite/deps/lucide-react.js?v=7271f5ea",
+          "bytes": 1460193
+        }
+      ],
+      "overflow1366": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "overflow": false
+      },
+      "overflow360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflow": false
+      }
+    }
+  ],
+  "cookieCheck": {
+    "name": "token",
+    "httpOnly": true,
+    "secure": false,
+    "sameSite": "Lax"
+  },
+  "storageCheck": {
+    "localStorageKeys": [
+      "hacksync_theme"
+    ],
+    "sessionStorageKeys": []
+  },
+  "permissionTests": [
+    {
+      "method": "GET",
+      "path": "/api/admin/stats",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/teams",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/users",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/remind",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?team=6b1a2e3b20f8ecfede216d87",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/6b1a2e3b20f8ecfede216d87",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/team/6b1a2e3b20f8ecfede216d87",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/meetings/team/6b1a2e3b20f8ecfede216d87",
+      "expected": 403,
+      "actual": 403,
+      "pass": true
+    }
+  ],
+  "emulationTests": {
+    "reducedMotionMatches": true,
+    "animationName": "none",
+    "darkClassPresentOnSystemDark": false,
+    "darkClassAfterToggle": true
+  },
+  "lighthouse": {
+    "home": {
+      "performance": 57,
+      "accessibility": 100,
+      "bestPractices": 96,
+      "seo": 82
+    },
+    "login": {
+      "performance": 56,
+      "accessibility": 100,
+      "bestPractices": 96,
+      "seo": 82
+    },
+    "showcase": {
+      "performance": 52,
+      "accessibility": 100,
+      "bestPractices": 96,
+      "seo": 82
+    }
+  }
+}
