@@ -23,9 +23,6 @@ vi.mock('../api/client', () => ({
   },
   getSocketOrigin: () => '/',
   getApiBaseUrl: () => '/api',
-  isStaticDemoMode: () => false,
-  getSavedBackendUrl: () => '',
-  setSavedBackendUrl: vi.fn(),
 }));
 
 vi.mock('socket.io-client', () => ({

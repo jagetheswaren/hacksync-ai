@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { io } from 'socket.io-client';
-import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
+import api, { getSocketOrigin } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function NotificationBell() {
@@ -62,7 +62,6 @@ export default function NotificationBell() {
 
     loadRef.current(1, false);
 
-    if (isStaticDemoMode()) return undefined;
 
     let unmounted = false;
     let hasConnectedOnce = false;

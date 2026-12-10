@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
+import api, { getSocketOrigin } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function TeamChat() {
@@ -29,7 +29,6 @@ export default function TeamChat() {
       .catch((err) => setError(err.response?.data?.message || 'Failed to load messages.'))
       .finally(() => setLoading(false));
 
-    if (isStaticDemoMode()) return undefined;
     const socket = io(getSocketOrigin(), { withCredentials: true });
     socket.on('connect', () => {
       setConnected(true);

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import '@livekit/components-styles';
-import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
+import api, { getSocketOrigin } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import DocumentViewer from '../components/DocumentViewer';
 
@@ -89,7 +89,6 @@ export default function LiveMeeting() {
 
     fetchToken();
 
-    if (isStaticDemoMode()) return undefined;
     const socket = io(getSocketOrigin(), { withCredentials: true });
     socketRef.current = socket;
 

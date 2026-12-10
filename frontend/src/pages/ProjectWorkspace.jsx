@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
+import api, { getSocketOrigin } from '../api/client';
 import GitHubRepoPanel from '../components/GitHubRepoPanel';
 
 export default function ProjectWorkspace() {
@@ -48,7 +48,6 @@ export default function ProjectWorkspace() {
       })
       .catch((err) => setError(err.response?.data?.message || 'Failed to load workspace.'));
 
-    if (isStaticDemoMode()) return undefined;
     const socket = io(getSocketOrigin(), { withCredentials: true });
     socketRef.current = socket;
     socket.emit('team:join', id);
