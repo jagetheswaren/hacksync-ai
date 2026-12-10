@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import api from '../api/client';
+import api, { isStaticDemoMode } from '../api/client';
 
 const AuthContext = createContext();
 
@@ -9,6 +9,20 @@ export function AuthProvider({ children }) {
 
   const refreshUser = async () => {
     try {
+      if (isStaticDemoMode()) {
+        const { data } = await api.get('/auth/me');
+        setUser(data.user);
+        return;
+      }
+      try {
+        const res = await api.get('/auth/session');
+        if (res?.data && ('authenticated' in res.data || 'user' in res.data)) {
+          setUser(res.data.authenticated === false ? null : (res.data.user || null));
+          return;
+        }
+      } catch {
+        // Fallback to /auth/me if /auth/session is mocked or unavailable
+      }
       const { data } = await api.get('/auth/me');
       setUser(data.user);
     } catch {

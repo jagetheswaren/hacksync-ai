@@ -3,7 +3,12 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
-  const [dark, setDark] = useState(() => localStorage.getItem('hacksync_theme') === 'dark');
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('hacksync_theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  });
 
   useEffect(() => {
     const root = document.documentElement;
