@@ -1,4 +1,5 @@
 const multer = require('multer');
+const Sentry = require('@sentry/node');
 const { reportErrorToSentry } = require('../services/monitoring');
 
 /**

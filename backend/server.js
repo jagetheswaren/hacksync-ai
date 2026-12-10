@@ -1,4 +1,4 @@
-require('dotenv').config();
+const Sentry = require('./instrument');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
@@ -416,6 +416,10 @@ app.use('/api/github', githubRoutes);
 app.use((req, res) => {
   res.status(404).json({ message: `Route not found: ${req.originalUrl}` });
 });
+
+if ((process.env.SENTRY_DSN || '').trim() && process.env.NODE_ENV !== 'test') {
+  Sentry.setupExpressErrorHandler(app);
+}
 
 app.use(errorHandler);
 
