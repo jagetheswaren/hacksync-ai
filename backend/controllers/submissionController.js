@@ -35,6 +35,11 @@ exports.createSubmission = async (req, res, next) => {
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: 'Event not found.' });
 
+    // A team may only submit to the event it is registered for.
+    if (team.event && String(team.event) !== String(event._id)) {
+      return res.status(400).json({ message: 'This team is not registered for the selected event.' });
+    }
+
     // Server-side deadline check
     if (new Date() > new Date(event.submissionDeadline)) {
       return res.status(400).json({ message: 'Submission deadline has passed for this event.' });
@@ -100,6 +105,34 @@ exports.createSubmission = async (req, res, next) => {
   }
 };
 
+/**
+ * Judges' scores and feedback stay private until an organizer publishes the
+ * event results. Until then they are visible only to the scoring staff
+ * (assigned judges / organizers) and to the submitting team itself.
+ */
+function canSeeScores(event, submission, user) {
+  if (!user) return false;
+  if (user.role === 'organizer') return true;
+  if (user.role === 'judge') {
+    const judges = event?.judges || [];
+    return judges.some((j) => String(j) === String(user._id));
+  }
+  const teamMembers = submission?.team?.members || [];
+  return teamMembers.some((m) => String(m._id || m) === String(user._id));
+}
+
+function redactScores(submission, event, user) {
+  const obj = typeof submission.toObject === 'function' ? submission.toObject() : { ...submission };
+  if (event?.resultsPublished) return obj;
+  if (canSeeScores(event, obj, user)) return obj;
+  delete obj.score;
+  delete obj.criteriaScores;
+  delete obj.judgeScores;
+  delete obj.feedback;
+  delete obj.scoredBy;
+  return obj;
+}
+
 exports.getSubmissions = async (req, res, next) => {
   try {
     const { page, limit, skip, search } = parsePagination(req.query);
@@ -134,7 +167,7 @@ exports.getSubmissions = async (req, res, next) => {
     ]);
 
     res.json({
-      submissions,
+      submissions: submissions.map((s) => redactScores(s, s.event, req.user)),
       pagination: { page, limit, total, hasMore: skip + submissions.length < total },
     });
   } catch (err) {
@@ -153,7 +186,7 @@ exports.getSubmissionById = async (req, res, next) => {
       .populate('scoredBy', 'name role')
       .populate('judgeScores.judge', 'name role');
     if (!submission) return res.status(404).json({ message: 'Submission not found.' });
-    res.json({ submission });
+    res.json({ submission: redactScores(submission, submission.event, req.user) });
   } catch (err) {
     next(err);
   }
@@ -176,6 +209,9 @@ exports.updateSubmission = async (req, res, next) => {
     const event = await Event.findById(submission.event);
     if (event && new Date() > new Date(event.submissionDeadline)) {
       return res.status(400).json({ message: 'Submission deadline has passed for this event.' });
+    }
+    if (event?.resultsPublished) {
+      return res.status(409).json({ message: 'Results have been published for this event. Submissions are now locked.' });
     }
 
     const parsed = createSubmissionSchema.partial().safeParse(req.body);
@@ -235,7 +271,7 @@ exports.scoreSubmission = async (req, res, next) => {
     const submission = await Submission.findById(req.params.id);
     if (!submission) return res.status(404).json({ message: 'Submission not found.' });
 
-    const event = await Event.findById(submission.event).select('judges title');
+    const event = await Event.findById(submission.event).select('judges title resultsPublished');
     if (req.user.role === 'judge') {
       const assigned = (event?.judges || []).some((j) => String(j) === String(req.user._id));
       if (!assigned) {
@@ -243,6 +279,11 @@ exports.scoreSubmission = async (req, res, next) => {
           message: 'Access denied. You are not assigned as a judge for this event.',
         });
       }
+    }
+
+    // Published results are final and must not be rewritten.
+    if (event?.resultsPublished) {
+      return res.status(409).json({ message: 'Results have already been published for this event. Scores are final.' });
     }
 
     if (criteriaScores) {

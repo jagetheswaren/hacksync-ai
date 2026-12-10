@@ -28,7 +28,16 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-flash-latest';
   const startedAt = Date.now();
 
+  // Deterministic fallback content is useful for isolated development tests,
+  // but production must never present it as a real AI result.
+  const allowFallback = process.env.NODE_ENV !== 'production';
+
   if (!apiKey) {
+    if (!allowFallback) {
+      const err = new Error('Gemini AI is not configured on this server.');
+      err.statusCode = 503;
+      throw err;
+    }
     return {
       text: fallbackFn ? fallbackFn() : 'AI demo mode: Set GEMINI_API_KEY in backend/.env for live Gemini responses.',
       model: 'demo-fallback',
@@ -91,7 +100,7 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
     }
   }
 
-  if (fallbackFn) {
+  if (fallbackFn && allowFallback) {
     return {
       text: fallbackFn(),
       model: 'demo-fallback',
@@ -104,6 +113,7 @@ async function callGemini({ systemInstruction, userData, expectJson = false, fal
     };
   }
 
+  // Production never substitutes canned content for a real AI result.
   const wrapped = new Error(lastErrMsg || 'Gemini request failed');
   wrapped.statusCode = 502;
   throw wrapped;

@@ -31,4 +31,25 @@ async function protect(req, res, next) {
   }
 }
 
-module.exports = { protect };
+/**
+ * Attach an active user when a valid session is present without making the
+ * endpoint private. Used to redact private fields from public responses.
+ */
+async function optionalAuth(req, res, next) {
+  try {
+    let token = req.cookies?.token;
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+    if (!token) return next();
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('-password');
+    if (user && !user.suspended) req.user = user;
+  } catch {
+    // Invalid public-session cookies must not make public content unavailable.
+  }
+  return next();
+}
+
+module.exports = { protect, optionalAuth };

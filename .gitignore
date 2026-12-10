@@ -9,4 +9,5 @@ logs/
 *.log
 playwright-report/
 test-results/
+.tmp/
 .DS_Store

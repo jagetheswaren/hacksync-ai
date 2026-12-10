@@ -26,6 +26,24 @@ function isMember(team, userId) {
   return team.members.some((m) => String(m._id || m) === String(userId));
 }
 
+const PRIVATE_WORKSPACE_FIELDS = [
+  'githubRepo',
+  'demoScript',
+  'designFolder',
+  'docsContent',
+  'roadmap',
+  'whiteboardStrokes',
+];
+const PUBLIC_TEAM_SELECTION =
+  '-joinRequests -githubRepo -demoScript -designFolder -docsContent -roadmap -whiteboardStrokes';
+
+function toPublicTeam(team) {
+  const obj = typeof team.toObject === 'function' ? team.toObject() : { ...team };
+  delete obj.joinRequests;
+  for (const field of PRIVATE_WORKSPACE_FIELDS) delete obj[field];
+  return obj;
+}
+
 function parseSkills(lookingForSkills) {
   if (Array.isArray(lookingForSkills)) {
     return lookingForSkills.map((s) => String(s).trim()).filter(Boolean);
@@ -115,6 +133,7 @@ exports.getTeams = async (req, res, next) => {
 
     const [teams, total] = await Promise.all([
       Team.find(filter)
+        .select(PUBLIC_TEAM_SELECTION)
         .populate('leader', 'name skills photo')
         .populate('members', 'name skills photo')
         .populate('event', 'title submissionDeadline maxTeamSize')
@@ -155,10 +174,9 @@ exports.getTeamById = async (req, res, next) => {
     }
 
     const team = await query;
-    const teamObj = team.toObject();
-    if (!canViewPrivate) {
-      delete teamObj.joinRequests;
-    }
+    // Team workspace material (docs, roadmap, repo links, whiteboard) is private
+    // to members and organizers; non-members receive only the public profile.
+    const teamObj = canViewPrivate ? team.toObject() : toPublicTeam(team);
 
     res.json({ team: teamObj });
   } catch (err) {

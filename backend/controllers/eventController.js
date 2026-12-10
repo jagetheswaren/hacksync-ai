@@ -51,6 +51,7 @@ exports.getEventById = async (req, res, next) => {
       .populate('judges', 'name skills photo');
     if (!event) return res.status(404).json({ message: 'Event not found.' });
     const teams = await Team.find({ event: event._id })
+      .select('-joinRequests -githubRepo -demoScript -designFolder -docsContent -roadmap -whiteboardStrokes')
       .populate('leader', 'name')
       .populate('members', 'name skills');
     res.json({ event, teams });
