@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { getApiBaseUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import DocumentViewer from '../components/DocumentViewer';
+const DocumentViewer = lazy(() => import('../components/DocumentViewer'));
 
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -165,7 +165,7 @@ export default function TeamFiles() {
               <strong className="cap">Preview: {preview.originalName}</strong>
               <button type="button" onClick={() => setPreview(null)} className="btn btn-outline btn-sm">Close</button>
             </div>
-            <DocumentViewer file={preview} slide={slide} onSlideChange={setSlide} canControl={true} />
+            <Suspense fallback={<p className="cap">Loading document viewer...</p>}><DocumentViewer file={preview} slide={slide} onSlideChange={setSlide} canControl={true} /></Suspense>
           </div>
         )}
       </div>

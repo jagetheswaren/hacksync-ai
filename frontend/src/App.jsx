@@ -36,6 +36,8 @@ const JudgeDashboard = lazy(() => import('./pages/JudgeDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminEvents = lazy(() => import('./pages/AdminEvents'));
+const PrivacyPolicy = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicy })));
+const TermsOfService = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsOfService })));
 
 const useHash =
   import.meta.env.VITE_HASH_ROUTER === 'true' ||
@@ -61,6 +63,8 @@ export default function App() {
               <Route path="/events" element={<Events />} />
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/showcase" element={<Showcase />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
 
               {/* Authenticated */}
               <Route element={<ProtectedRoute />}>

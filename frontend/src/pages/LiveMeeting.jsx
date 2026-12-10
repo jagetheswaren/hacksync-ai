@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import '@livekit/components-styles';
 import api, { getSocketOrigin, isStaticDemoMode } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import DocumentViewer from '../components/DocumentViewer';
+const DocumentViewer = lazy(() => import('../components/DocumentViewer'));
 
 export default function LiveMeeting() {
   const { meetingId } = useParams();
@@ -353,12 +353,12 @@ export default function LiveMeeting() {
             </div>
 
             {activeFile ? (
-              <DocumentViewer
+              <Suspense fallback={<p className="cap">Loading document viewer...</p>}><DocumentViewer
                 file={activeFile}
                 slide={slide}
                 onSlideChange={changeSlide}
                 canControl={Boolean(canPresent)}
-              />
+              /></Suspense>
             ) : (
               <p style={{ fontSize: 14, color: 'var(--ink-muted)', margin: 0 }}>
                 {teamFiles.length === 0
