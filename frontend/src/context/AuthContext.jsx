@@ -22,10 +22,10 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, redirectTo) => {
     const { data } = await api.post('/auth/login', { email, password });
     setUser(data.user);
-    return data.user;
+    return { user: data.user, redirectTo };
   };
 
   const register = async (payload) => {

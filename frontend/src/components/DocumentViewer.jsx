@@ -93,8 +93,8 @@ export default function DocumentViewer({
 
   if (file.fileCategory === 'pdf') {
     return (
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
           <span className="cap">PDF Viewer · Page {slide}</span>
           {canControl && (
             <div style={{ display: 'flex', gap: 8 }}>
@@ -120,7 +120,7 @@ export default function DocumentViewer({
           key={`${file._id}-${slide}`}
           title={file.originalName}
           src={`${downloadUrl}#page=${slide}`}
-          style={{ width: '100%', height: 420, border: '2px solid var(--border)', background: '#fff' }}
+          style={{ width: '100%', flex: 1, minHeight: 300, height: 'auto', border: '2px solid var(--border)', background: '#fff' }}
         />
       </div>
     );
@@ -145,8 +145,8 @@ export default function DocumentViewer({
   const currentLines = slides[currentIdx] || [];
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <span className="cap">
           Slide {currentIdx + 1} / {total} {!canControl ? '· Synced with Presenter' : ''}
         </span>
@@ -175,7 +175,8 @@ export default function DocumentViewer({
       <div
         className="card-dark"
         style={{
-          minHeight: 320,
+          flex: 1,
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',

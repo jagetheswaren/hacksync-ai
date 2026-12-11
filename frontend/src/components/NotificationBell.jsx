@@ -167,6 +167,17 @@ export default function NotificationBell() {
 
   return (
     <div ref={wrapRef} style={{ position: 'relative' }}>
+      {/* Dedicated live region for new notification announcements */}
+      <div
+        id="notification-live-region"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
+      >
+        {unreadCount > 0 && `New notifications: ${unreadCount}`}
+      </div>
+
       <button
         type="button"
         onClick={() => {
@@ -177,6 +188,7 @@ export default function NotificationBell() {
         aria-label={`Notifications (${unreadCount} unread)`}
         aria-expanded={open}
         aria-haspopup="true"
+        aria-controls="notification-panel"
         className="btn btn-outline btn-sm"
         style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
@@ -184,7 +196,7 @@ export default function NotificationBell() {
         {unreadCount > 0 && (
           <span
             style={{
-              background: 'var(--accent-bright)',
+              background: 'var(--accent-fill)',
               color: '#fff',
               fontSize: 11,
               fontWeight: 700,
@@ -199,7 +211,8 @@ export default function NotificationBell() {
 
       {open && (
         <div
-          role="region"
+          id="notification-panel"
+          role="dialog"
           aria-label="Notifications panel"
           className="card notif-panel"
         >

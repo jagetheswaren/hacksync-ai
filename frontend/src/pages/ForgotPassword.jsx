@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 
@@ -7,6 +7,8 @@ export default function ForgotPassword() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const emailRef = useRef(null);
+  const formRef = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -18,6 +20,10 @@ export default function ForgotPassword() {
       setMsg(data.message);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not process request.');
+      setTimeout(() => {
+        const firstInvalid = formRef.current?.querySelector('[aria-invalid="true"]');
+        firstInvalid?.focus();
+      }, 0);
     } finally {
       setBusy(false);
     }
@@ -32,7 +38,7 @@ export default function ForgotPassword() {
       </p>
 
       {error && (
-        <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 16 }}>
+        <div id="forgot-error" className="card" style={{ borderColor: 'var(--accent-fill)', color: 'var(--accent-fill)', marginBottom: 16 }} role="alert">
           {error}
         </div>
       )}
@@ -42,9 +48,10 @@ export default function ForgotPassword() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="card">
+      <form ref={formRef} onSubmit={handleSubmit} className="card" noValidate>
         <label className="cap" htmlFor="fp-email">Email</label>
         <input
+          ref={emailRef}
           id="fp-email"
           type="email"
           required
@@ -53,6 +60,8 @@ export default function ForgotPassword() {
           placeholder="you@college.edu"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          aria-invalid={!!error}
+          aria-describedby={error ? 'forgot-error' : undefined}
         />
         <button type="submit" disabled={busy} className="btn red" style={{ width: '100%' }}>
           {busy ? 'Sending...' : 'Send reset link →'}
@@ -60,7 +69,7 @@ export default function ForgotPassword() {
       </form>
 
       <div style={{ marginTop: 18, fontSize: 14 }}>
-        <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>← Back to Login</Link>
+        <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>← Back to Login</Link>
       </div>
     </div>
   );

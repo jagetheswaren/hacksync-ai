@@ -61,7 +61,7 @@ export default function Dashboard() {
         <Link to={primaryTeam ? `/teams/${primaryTeam._id}` : '/teams/new'} className="card card-hover" style={{ position: 'relative', minHeight: 130 }}>
           <div className="cap">My team</div>
           <div style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: 600, marginTop: 18, overflowWrap: 'anywhere' }}>{primaryTeam ? primaryTeam.name : 'Create team'}</div>
-          <div style={{ position: 'absolute', right: 14, top: 14, width: 22, height: 22, borderRadius: '50%', background: '#E0322D' }} />
+          <div style={{ position: 'absolute', right: 14, top: 14, width: 22, height: 22, borderRadius: '50%', background: 'var(--accent-fill)' }} />
         </Link>
 
         <Link to={primaryTeam ? `/teams/${primaryTeam._id}/board` : '/teams'} className="card card-hover" style={{ position: 'relative', minHeight: 130 }}>
@@ -79,7 +79,7 @@ export default function Dashboard() {
         <Link to={nextEv ? `/events/${nextEv._id}` : '/events'} className="card card-hover" style={{ position: 'relative', minHeight: 130 }}>
           <div className="cap">Deadline in</div>
           <div style={{ fontSize: 'clamp(32px, 3.8vw, 44px)', fontWeight: 600, marginTop: 10 }}>{daysLeft !== null ? `${daysLeft} days` : 'TBD'}</div>
-          <div style={{ position: 'absolute', right: 14, top: 14, width: 22, height: 22, background: '#E0322D', borderRadius: '22px 0 0 0' }} />
+          <div style={{ position: 'absolute', right: 14, top: 14, width: 22, height: 22, background: 'var(--accent-fill)', borderRadius: '22px 0 0 0' }} />
         </Link>
       </div>
 
@@ -124,7 +124,7 @@ export default function Dashboard() {
               Enter a theme and your skills.
             </div>
           </div>
-          <div style={{ position: 'absolute', right: 24, top: 24, width: 56, height: 56, borderRadius: '50%', background: '#E0322D' }} />
+          <div style={{ position: 'absolute', right: 24, top: 24, width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-fill)' }} />
           <div>
             <Link to="/ai" className="btn red">Generate ideas →</Link>
           </div>

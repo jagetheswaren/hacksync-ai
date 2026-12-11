@@ -250,7 +250,38 @@ export default function AdminEvents() {
       </div>
 
       <div className="cap" style={{ marginBottom: 6 }}>Submissions & Multi-Judge Averages</div>
-      <div className="table-scroll">
+      {/* Mobile stacked cards */}
+      <div className="table-stack" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {submissions.map((s) => (
+          <div key={s._id} className="card" style={{ padding: 16 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <strong style={{ fontSize: 15 }}>{s.team?.name}</strong>
+              <span className="cap">{s.title}</span>
+            </div>
+            {(s.judgeScores || []).length > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginBottom: 10 }}>
+                {s.judgeScores.map((j, idx) => `${j.judge?.name || 'Judge'}: ${j.total}/100`).join(' · ')}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input
+                aria-label={`Score for ${s.title}`}
+                type="number"
+                min="0"
+                max="100"
+                className="in"
+                style={{ margin: 0, width: 96, minHeight: 40, flex: 1, minWidth: 120 }}
+                value={scoresMap[s._id] ?? ''}
+                placeholder="--"
+                onChange={(e) => setScoresMap({ ...scoresMap, [s._id]: e.target.value })}
+              />
+              <button type="button" onClick={() => saveScore(s._id)} className="btn btn-sm">Save</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {/* Desktop table */}
+      <div className="table-responsive table-scroll">
         <div className="table-inner">
           <div className="rw cap" style={{ borderTop: '2px solid var(--border)' }}>
             <span style={{ flex: 1 }}>Team</span>

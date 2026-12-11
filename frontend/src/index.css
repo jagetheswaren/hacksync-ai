@@ -7,8 +7,8 @@
   --border: #403E3F;
   --divider: #DAD9D3;
   --line: #C4C3BD;
-  --accent: #C9261F;
-  --accent-bright: #E0322D;
+  --accent-text: #C9261F;    /* text & links on paper — 5.0:1 AA pass */
+  --accent-fill: #E0322D;    /* shapes & large UI only — white text ≥18px bold */
   --btn-text: #F4F4F0;
   --dark-card: #403E3F;
   --dark-card-text: #F4F4F0;
@@ -23,8 +23,8 @@ html.dark {
   --border: #EAEAE4;
   --divider: #343330;
   --line: #3C3B38;
-  --accent: #E0322D;
-  --accent-bright: #FF4D47;
+  --accent-text: #FF4D47;    /* text on dark — 5.2:1 AA pass */
+  --accent-fill: #E0322D;    /* shapes on dark — white text ≥18px bold */
   --btn-text: #161615;
   --dark-card: #272624;
   --dark-card-text: #EAEAE4;
@@ -49,7 +49,28 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 16px;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--btn-text);
+  z-index: 100;
+  border-radius: 0 0 8px 8px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.2s;
+}
+
+.skip-link:focus {
+  top: 0;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -124,7 +145,7 @@ h1 {
 }
 
 .in:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 textarea.in {
@@ -162,8 +183,8 @@ textarea.in {
 }
 
 .btn-red, .btn.red {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #fff;
 }
 
@@ -183,8 +204,8 @@ textarea.in {
 }
 
 .tag-red {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 .tag-filled {
@@ -203,7 +224,7 @@ textarea.in {
 }
 
 .lk {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   font-size: 14px;
 }
@@ -274,6 +295,17 @@ textarea.in {
   align-items: start;
 }
 
+/* Prevent grid/flex children from overflowing */
+.grid-split-16 > *,
+.grid-board > *,
+.grid-dash > *,
+.grid-chat > *,
+.grid-auth > *,
+.grid-split-16 > *,
+.ai-chat-layout > * {
+  min-width: 0;
+}
+
 .ai-chat-layout {
   display: flex;
   gap: 36px;
@@ -292,20 +324,23 @@ textarea.in {
 
 .tiles-hero {
   display: grid;
-  grid-template-columns: repeat(6, 120px);
-  grid-template-rows: repeat(2, 120px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  grid-auto-rows: 120px;
+  gap: 12px;
   max-width: 100%;
 }
 
 .tiles-3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 120px));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 12px;
   max-width: 100%;
 }
 
 .tiles-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 120px));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 12px;
   max-width: 100%;
 }
 
@@ -372,11 +407,7 @@ textarea.in {
   .tiles-ai {
     display: none;
   }
-  .tiles-hero {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto;
-    width: 100%;
-  }
+  /* tiles-hero, tiles-3, tiles-2 now use auto-fit in base class */
 }
 
 @media (max-width: 640px) {
@@ -396,6 +427,70 @@ textarea.in {
   .cr {
     width: 150px;
     height: 150px;
+  }
+}
+
+/* Kanban mobile: horizontal scroll-snap columns */
+@media (max-width: 768px) {
+  .grid-board {
+    display: flex;
+    flex-direction: row;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-board > div {
+    flex: 0 0 85vw;
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  .grid-board .card {
+    min-width: 0;
+  }
+}
+
+/* Profile rings responsive */
+@media (max-width: 768px) {
+  .profile-rings {
+    display: flex;
+    gap: clamp(16px, 4vw, 40px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .profile-rings .cr {
+    width: clamp(120px, 30vw, 190px);
+    height: clamp(120px, 30vw, 190px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-rings .cr .crr {
+    animation: none !important;
+  }
+}
+
+/* Touch targets: ensure all interactive elements meet 44x44px */
+button:not(.btn-sm),
+a[role="button"],
+input[type="checkbox"],
+input[type="radio"],
+select {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Hover-only styles only on hover-capable devices */
+@media (hover: hover) {
+  .card-hover:hover {
+    transform: translateY(-3px);
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
+  .nudge-arrow {
+    animation: nudge 1.6s ease-in-out infinite;
   }
 }
 
@@ -526,13 +621,13 @@ textarea.in {
   top: 4px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--accent-text);
   letter-spacing: 0;
 }
 
 .smi:hover,
 .smi.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .drawer-open .smi {
@@ -633,7 +728,7 @@ textarea.in {
 }
 
 .crl.s {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .cr:hover .crr {
@@ -742,7 +837,7 @@ textarea.in {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent-bright);
+  background: var(--accent-fill);
   display: inline-block;
   animation: pulse 1.8s infinite;
 }
@@ -771,5 +866,267 @@ textarea.in {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* LiveMeeting layout */
+.meeting {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--ink);
+  color: var(--btn-text);
+  position: relative;
+}
+
+.meeting__offline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--accent-fill);
+  color: #fff;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  z-index: 100;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+.meeting__header {
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top));
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  background: rgba(22, 22, 21, 0.95);
+}
+
+.meeting__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
+  gap: 0;
+}
+
+.meeting__stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.meeting__video-grid {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.meeting__panel {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid rgba(255,255,255,0.1);
+  background: rgba(22, 22, 21, 0.98);
+  display: flex;
+  flex-direction: column;
+}
+
+.meeting__panel-tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  background: rgba(22, 22, 21, 0.98);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.meeting__tab-btn {
+  padding: 10px 16px;
+  background: transparent;
+  border: 0;
+  color: var(--btn-text);
+  font: 600 13px 'Inter', system-ui, sans-serif;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.meeting__tab-btn[aria-selected="true"] {
+  opacity: 1;
+  border-bottom: 2px solid var(--accent-fill);
+}
+
+.meeting__panel-content {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.meeting__controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255,255,255,0.1);
+  background: rgba(22, 22, 21, 0.95);
+}
+
+.meeting__controls button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Mobile styles */
+@media (max-width: 768px) {
+  .meeting__main {
+    grid-template-columns: 1fr;
+  }
+
+  .meeting__panel {
+    position: fixed;
+    inset: auto 0 0 0;
+    height: 70dvh;
+    max-height: 70dvh;
+    transform: translateY(100%);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 16px 16px 0 0;
+    z-index: 20;
+    border-left: none;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+  }
+
+  .meeting__panel.is-open {
+    transform: translateY(0);
+  }
+
+  .meeting__panel-tabs {
+    background: var(--paper);
+  }
+
+  .meeting__tab-btn {
+    color: var(--ink);
+  }
+
+  .meeting__panel-content {
+    background: var(--paper);
+  }
+
+  .meeting__controls {
+    background: var(--paper);
+    border-top: 1px solid var(--divider);
+  }
+
+  .meeting__controls button {
+    flex: 1 1 56px;
+    min-width: 56px;
+  }
+
+  .meeting__stage {
+    padding: 8px;
+  }
+
+  /* Mobile slide viewer overlay */
+  .meeting__mobile-slide {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: var(--ink);
+    color: var(--btn-text);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meeting__slide-close {
+    position: absolute;
+    top: env(safe-area-inset-top, 16px);
+    right: 16px;
+    z-index: 40;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meeting__panel,
+  .meeting__offline {
+    transition: none !important;
+  }
+}
+
+/* TeamChat responsive channel selector */
+@media (max-width: 640px) {
+  .channel-tabs-desktop {
+    display: none;
+  }
+  .channel-select-mobile {
+    display: block !important;
+  }
+}
+
+@media (min-width: 641px) {
+  .channel-select-mobile {
+    display: none !important;
+  }
+  .channel-tabs-desktop {
+    display: block;
+  }
+}
+
+/* Admin/Judge tables: stacked cards on mobile */
+@media (max-width: 640px) {
+  .table-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .table-stack .card {
+    width: 100%;
+  }
+  .table-responsive {
+    display: none;
+  }
+}
+
+@media (min-width: 641px) {
+  .table-stack {
+    display: none;
+  }
+  .table-responsive {
+    display: block;
+  }
+}
+
+/* LiveMeeting slide viewer: responsive height */
+@media (max-width: 768px) {
+  .meeting__stage {
+    gap: 8px;
+  }
+  .meeting__video-grid {
+    min-height: 300px;
   }
 }

@@ -16,7 +16,7 @@ function BauhausLoader({ label = 'Thinking' }) {
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
       <div style={{ width: 12, height: 12, background: 'var(--ink)' }} />
-      <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#E0322D' }} />
+      <div style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--accent-fill)' }} />
       <div style={{ width: 12, height: 12, background: 'var(--ink)', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
       <span className="cap" style={{ marginLeft: 6 }}>{label}</span>
     </div>
@@ -223,7 +223,7 @@ export default function AiTools() {
                   </div>
                 ) : (
                   <div key={i} style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#E0322D', flex: 'none' }} />
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent-fill)', flex: 'none' }} />
                     <div style={{ fontSize: 15, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
                       <div className="cap" style={{ marginBottom: 4 }}>AI Assistant</div>
                       {m.text}

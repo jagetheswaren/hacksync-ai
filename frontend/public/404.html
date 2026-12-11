@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Redirecting…</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var base = '/hacksync-ai';
+        if (path.startsWith(base)) {
+          path = path.slice(base.length);
+        }
+        var url = base + '/#' + path + window.location.search + window.location.hash;
+        window.location.replace(url);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to <a id="redirect-link" href="/hacksync-ai/">HackSync AI</a>…</p>
+    <script>
+      document.getElementById('redirect-link').href = window.location.href;
+    </script>
+  </body>
+</html>
