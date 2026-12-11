@@ -2,17 +2,17 @@
 
 **Date:** 2026-12-11
 **Branch:** `ux-audit-fixes`
-**Status:** Incomplete; remaining blockers are documented below. The site and repository updates were published at the user's direction while those checks remain open.
+**Status:** Incomplete; remaining blockers are documented below. The site and repository changes were published at the user's direction while those checks remain open.
 
 ## Summary
 
-The frontend test suite passes, the current branch builds when esbuild uses a task-local Windows temp directory, and the local Pages-mode browser sweep found no horizontal overflow. The production Lighthouse performance score remains below target. The currently deployed GitHub Pages site also returns GitHub's 404 page for direct `/login` and nested team URLs. A fallback fix is present on this branch, but it has not been deployed.
+The frontend and backend test suites pass, and the Pages workflow deployed the changes from PR #22. Direct `/login` and nested team URLs now pass through the GitHub Pages 404 fallback into HashRouter, then render the requested route or its signed-out redirect. Responsive checks pass at the tested widths. Lighthouse performance remains below target, and authenticated workflows and two-device LiveKit tests remain open.
 
 ## Results
 
 | Check | Result | Details |
 |---|---|---|
-| Git state | Pass | On `ux-audit-fixes`. Existing Phase 2 edits were present before this work and preserved. All Phase 3 edits remain uncommitted. |
+| Git state | Pass | Phase 3 changes were committed on `ux-audit-fixes` (`73be391`) and merged to `main` by PR [#22](https://github.com/jagetheswaren/hacksync-ai/pull/22) (merge commit `62f842c`). |
 | Frontend tests | Pass | 30/30 tests across 2 files (`npm test`). |
 | Backend tests | Pass | 63/63 tests across 9 suites with in-memory MongoDB (`npm test -- --coverage`). |
 | Production build | Pass with workaround | Normal builds failed twice at esbuild's `remove ... AppData\\Local\\Temp\\esbuild-*` step with `Access is denied`, while processing `livekit-client`. Setting `TEMP` and `TMP` to `frontend/.build-tmp` made the production build pass. This is consistent with temp-file locking/access on Windows. |
@@ -21,15 +21,15 @@ The frontend test suite passes, the current branch builds when esbuild uses a ta
 | Keyboard check | Partial pass | The first Tab on the home page focuses “Skip to main content.” Drawer focus trapping, focus restoration, and complete keyboard flows were not verified. |
 | axe-core | Pass on public screens only | 16 stable-state scans: Home, Login, Register, and Events at all four widths. Zero WCAG 2.2 A/AA violations after the page settled. A scan taken during the entrance transition initially reported transient contrast findings; they were absent on the settled screen. Authenticated routes were not audited. |
 | Lighthouse, current branch production build | Partial | Performance 74, Accessibility 100, Best Practices 96, SEO 100. FCP 2.4 s, LCP 4.1 s, TBT 400 ms, CLS 0. Chunking and page metadata improved the initial local audit (57/100 performance, 82/100 SEO), but performance and Best Practices remain below requested targets. |
-| Lighthouse, currently deployed homepage | Fail against target | Performance 54, Accessibility 100, Best Practices 96, SEO 90. FCP 1.8 s, LCP 4.6 s, TBT 2,000 ms, CLS 0. The deployed app predates this branch's fixes. |
-| Deployed homepage | Pass | `https://jagetheswaren.github.io/hacksync-ai/` returned HTTP 200 and rendered. At 360 px, document width was 360 px. Internal hash navigation and browser back/forward between Home and Events worked. An unauthenticated `/api/auth/me` request returned 401, as expected. |
-| Deployed direct routes | Fail | `/login` and `/teams/<id>/board` returned GitHub Pages' default 404. The current Pages workflow deploys only on `main`, so the branch's fix is not live. |
-| Pages fallback on this branch | Pass locally | The corrected `404.html` redirects a nested path into the app's HashRouter. A Pages-style local static server served the fallback; a direct team-board URL reached the app and, while signed out, redirected to Login. Reload preserved the hash route. |
+| Lighthouse, deployed homepage after update | Fail against target | Performance 56, Accessibility 100, Best Practices 96, SEO 100. FCP 2.0 s, LCP 4.7 s, TBT 1,230 ms, CLS 0. Prior deployed run: 54/100 performance and 90/100 SEO. |
+| Deployed homepage | Pass | `https://jagetheswaren.github.io/hacksync-ai/` returned HTTP 200 at 360, 375, 768, and 1280 px, with no horizontal overflow. The false demo notice is gone. Internal hash navigation and back/forward between Home and Events work. No page errors were observed. |
+| Deployed direct routes | Pass with Pages fallback | GitHub Pages returns an initial 404 response for `/login` and `/teams/<id>/board`; the custom `404.html` redirects into `/#/...`, where Login and the signed-out team-board redirect render. Reload preserves the login hash and query. |
+| GitHub Pages deployment | Pass | Workflow run `48839757811` completed build and deploy successfully after PR #22 merged. |
 | Backend health | Pass, limited | `https://hacksync-ai-backend.onrender.com/api/health` returned HTTP 200. This does not verify authenticated APIs, Mongo persistence, or business workflows. |
 | Functional workflows | Not verified | Registration, recovery, teams, chat, tasks, AI, events, admin, profile, and GitHub flows need real test identities and records. No authenticated test session was available. No artificial records or simulated API responses were used. |
 | Live meeting | Not verified | No two-user authenticated session was available to test room join, media permissions, participant updates, chat, screen sharing, cleanup, or mobile controls. |
 | Required route coverage | Incomplete | `/notifications` and `/settings` are not registered in `frontend/src/App.jsx`; they render the not-found route. Dashboard/profile/teams/chat/task/admin/meeting routes were only checked while signed out. |
-| Screenshots | Partial | Baseline deployed and current-branch screenshots are saved for Home and Login at 360, 768, and 1280 px. Authenticated route screenshots could not be captured without a session. |
+| Screenshots | Partial | Deployed baseline, current-branch, and post-deployment screenshots are saved for Home and Login at 360, 768, and 1280 px. Authenticated route screenshots could not be captured without a session. |
 
 ## Changes made during Phase 3
 
@@ -43,7 +43,7 @@ The frontend test suite passes, the current branch builds when esbuild uses a ta
 
 ## Screenshots and raw audit artifacts
 
-`frontend/verification/phase3/screenshots/` contains six deployed baseline images and six current-branch images for Home and Login at mobile (360 px), tablet (768 px), and desktop (1280 px). `browser-results.json` contains the responsive and axe results. Raw Lighthouse JSON files are retained in the local verification directory; the score summary above is included here.
+`frontend/verification/phase3/screenshots/` contains six deployed baseline images, six current-branch images, and six post-deployment images for Home and Login at mobile (360 px), tablet (768 px), and desktop (1280 px). Browser results and raw Lighthouse JSON files are retained in the local verification directory; the score summaries above are included here.
 
 The requested before/after set for Dashboard, Profile, Team Chat, Task Board, Live Meeting, Admin Users, and Admin Events is unavailable because these pages require authentication. The deployed baseline screenshots also reflect the current live site, not a separately captured pre-Phase-2 checkout.
 
@@ -75,10 +75,9 @@ Additional browser checks used the same cached Playwright package against the de
 ## Remaining blockers
 
 1. Improve production performance to the requested 90+ target and address the remaining Best Practices gap.
-2. Deploy and recheck the GitHub Pages fallback after the verified changes are merged/deployed.
-3. Obtain or establish an approved real test account and test records before running data-mutating workflows against MongoDB.
-4. Run authenticated responsive, accessibility, and functional checks for all protected pages.
-5. Run the two-session LiveKit test with permission-denied and mobile cases.
-6. Implement or clarify the missing Notifications and Settings routes.
+2. Obtain or establish an approved real test account and test records before running data-mutating workflows against MongoDB.
+3. Run authenticated responsive, accessibility, and functional checks for all protected pages.
+4. Run the two-session LiveKit test with permission-denied and mobile cases.
+5. Implement or clarify the missing Notifications and Settings routes.
 
 Phase 3 has not passed these gates. No `react-bits-animations` branch was created, and no Phase 4 animation work was started.
