@@ -128,7 +128,59 @@ export default function AdminUsers() {
       </div>
 
       <div className="cap" style={{ marginBottom: 6 }}>Users ({visible.length})</div>
-      <div className="table-scroll">
+      {/* Mobile stacked cards */}
+      <div data-testid="users-cards" className="table-stack" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {visible.map((u) => (
+          <div key={u._id} className="card" style={{ padding: 16 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              <strong style={{ fontSize: 16 }}>{u.name}</strong>
+              {u.suspended && <span className="tag tag-red">Suspended</span>}
+            </div>
+            <div style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 8 }}>{u.email}</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              <span className="cap">Role:</span>
+              <select
+                aria-label={`Role for ${u.name}`}
+                className="in"
+                style={{ minHeight: 36, padding: '4px 8px', flex: 1, minWidth: 140 }}
+                value={u.role}
+                onChange={(e) => changeRole(u._id, e.target.value)}
+              >
+                <option value="participant">participant</option>
+                <option value="leader">leader</option>
+                <option value="judge">judge</option>
+                <option value="organizer">organizer</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {u.role !== 'organizer' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => toggleSuspend(u)}
+                    className="lk"
+                    style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }}
+                  >
+                    {u.suspended ? 'Restore' : 'Suspend'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete({ kind: 'user', id: u._id, label: u.name })}
+                    className="lk"
+                    style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0, color: 'var(--accent)' }}
+                  >
+                    Delete
+                  </button>
+                </>
+              ) : (
+                <span className="cap">—</span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {/* Desktop table */}
+      <div data-testid="users-table" className="table-responsive table-scroll">
         <div className="table-inner">
           <div className="rw cap" style={{ borderTop: '2px solid var(--border)' }}>
             <span style={{ flex: 1 }}>Name</span>

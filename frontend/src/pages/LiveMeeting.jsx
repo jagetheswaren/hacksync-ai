@@ -23,6 +23,8 @@ export default function LiveMeeting() {
   const [camOn, setCamOn] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [participants, setParticipants] = useState([]);
+  const [offline, setOffline] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // Presentation sync state
   const [activeFile, setActiveFile] = useState(null);
@@ -131,10 +133,18 @@ export default function LiveMeeting() {
       setParticipants([]);
     });
 
+    // Offline detection
+    const handleOnline = () => setOffline(false);
+    const handleOffline = () => setOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       socket.off('connect', joinRoom);
       socket.disconnect();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
     };
   }, [meetingId]);
 
@@ -251,87 +261,184 @@ export default function LiveMeeting() {
     setLkConnected(false);
   };
 
-  return (
-    <div className="container animate-up">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <div>
-          <p className="cap">
-            <span className="live-dot" style={{ marginRight: 8 }} />
-            {meeting?.status === 'ended' ? 'Ended Meeting' : 'Live Meeting Room'} · {meeting?.meetingCode || meetingId}
-          </p>
-          <h1 style={{ fontSize: 36, margin: '6px 0 0' }}>{meeting?.title || 'Team Sync'}</h1>
-          {participants.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              <span className="cap">In room:</span>
-              {participants.map((p, idx) => (
-                <span key={p.user || idx} className="tag">{p.name}</span>
-              ))}
-            </div>
-          )}
-        </div>
-        {canPresent && meeting?.status !== 'ended' && (
-          <button type="button" onClick={endMeeting} className="btn btn-outline btn-sm">
-            End Meeting
-          </button>
-        )}
-      </div>
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
-      <div className="grid-split-16">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="card">
-            {lkError && (
-              <div style={{ padding: 12, border: '1px solid var(--accent)', color: 'var(--accent)', marginBottom: 12, fontSize: 13 }}>
-                {lkError}
-              </div>
+  return (
+    <div className="meeting" aria-label="Live meeting room">
+      {/* Offline banner */}
+      {offline && (
+        <div className="meeting__offline" role="status" aria-live="polite">
+          You're offline. Reconnecting…
+        </div>
+      )}
+
+      <header className="meeting__header" role="banner">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <p className="cap" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
+              <span className="live-dot" />
+              {meeting?.status === 'ended' ? 'Ended Meeting' : 'Live Meeting Room'} · {meeting?.meetingCode || meetingId}
+            </p>
+            <h1 style={{ fontSize: 'clamp(20px, 4vw, 36px)', margin: '4px 0 0', overflowWrap: 'anywhere' }}>{meeting?.title || 'Team Sync'}</h1>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {participants.length > 0 && (
+              <span className="cap" style={{ alignSelf: 'center' }}>In room: {participants.length}</span>
             )}
-            {lkAuth?.configured ? (
-              lkConnected ? (
-                <div style={{ height: 420 }}>
-                  <LiveKitRoom
-                    video={true}
-                    audio={true}
-                    connect={true}
-                    token={lkAuth.token}
-                    serverUrl={lkAuth.serverUrl}
-                    data-lk-theme="default"
-                    style={{ height: '100%' }}
-                    onDisconnected={() => setLkConnected(false)}
-                    onError={(err) => setLkError(err?.message || 'LiveKit media error')}
-                  >
-                    <VideoConference />
-                  </LiveKitRoom>
-                </div>
-              ) : (
-                <div style={{ padding: 36, textAlign: 'center' }}>
-                  <p className="cap" style={{ marginBottom: 10 }}>Disconnected from video room</p>
-                  <button type="button" onClick={fetchToken} className="btn btn-red">
-                    Rejoin Meeting →
-                  </button>
-                </div>
-              )
+            {canPresent && meeting?.status !== 'ended' && (
+              <button type="button" onClick={endMeeting} className="btn btn-outline btn-sm">
+                End Meeting
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPanelOpen(!panelOpen)}
+              className="btn btn-sm"
+              aria-expanded={panelOpen}
+              aria-controls="meeting-panel"
+              style={{ display: isMobile ? 'inline-flex' : 'none' }}
+            >
+              {panelOpen ? 'Close Panel' : 'Open Panel'}
+            </button>
+          </div>
+        </div>
+        {participants.length > 0 && !isMobile && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <span className="cap">Participants:</span>
+            {participants.map((p, idx) => (
+              <span key={p.user || idx} className="tag">{p.name}</span>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <main className="meeting__main">
+        <section className="meeting__stage" aria-label="Video stage">
+          {activeFile && !isMobile && (
+            <DocumentViewer
+              file={activeFile}
+              slide={slide}
+              onSlideChange={changeSlide}
+              canControl={Boolean(canPresent)}
+              style={{ flex: '0 0 auto', maxHeight: '40vh', minHeight: 0 }}
+            />
+          )}
+          {lkAuth?.configured ? (
+            lkConnected ? (
+              <div className="meeting__video-grid" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+                <LiveKitRoom
+                  video={true}
+                  audio={true}
+                  connect={true}
+                  token={lkAuth.token}
+                  serverUrl={lkAuth.serverUrl}
+                  data-lk-theme="default"
+                  style={{ width: '100%', height: '100%' }}
+                  onDisconnected={() => setLkConnected(false)}
+                  onError={(err) => setLkError(err?.message || 'LiveKit media error')}
+                >
+                  <VideoConference />
+                </LiveKitRoom>
+              </div>
             ) : (
-              <>
+              <div className="meeting__video-grid" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#161615', border: '2px solid var(--border)' }}>
+                <p className="cap" style={{ marginBottom: 10, color: '#fff' }}>Disconnected from video room</p>
+                <button type="button" onClick={fetchToken} className="btn btn-red">
+                  Rejoin Meeting →
+                </button>
+              </div>
+            )
+          ) : (
+            <>
+              {lkError && (
+                <div style={{ padding: 12, border: '1px solid var(--accent-fill)', color: 'var(--accent-fill)', marginBottom: 12, fontSize: 13, background: 'rgba(224,50,45,0.1)' }}>
+                  {lkError}
+                </div>
+              )}
+              <div className="meeting__video-grid" style={{ flex: 1, minHeight: 0, position: 'relative', background: '#161615', border: '2px solid var(--border)' }}>
                 <video
                   ref={videoRef}
                   autoPlay
                   playsInline
                   muted
-                  style={{ width: '100%', height: 300, background: '#161615', border: '2px solid var(--border)', objectFit: 'cover' }}
+                  aria-label="Local camera preview"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-                <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button type="button" onClick={toggleCam} className="btn btn-sm">{camOn ? 'Stop Camera' : 'Start Camera & Mic'}</button>
-                  <button type="button" onClick={shareScreen} className="btn btn-red btn-sm">{sharing ? 'Sharing Screen' : 'Share Screen / PPT'}</button>
-                  <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Local WebRTC preview (configure LIVEKIT_* for multi-user SFU)</span>
-                </div>
-              </>
-            )}
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
+                <button type="button" onClick={toggleCam} className="btn btn-sm">{camOn ? 'Stop Camera' : 'Start Camera & Mic'}</button>
+                <button type="button" onClick={shareScreen} className="btn btn-red btn-sm">{sharing ? 'Sharing Screen' : 'Share Screen / PPT'}</button>
+                <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Local WebRTC preview (configure LIVEKIT_* for multi-user SFU)</span>
+              </div>
+            </>
+          )}
+        </section>
+
+        <aside id="meeting-panel" className={`meeting__panel ${panelOpen ? 'is-open' : ''}`} aria-label="Meeting panel: chat, notes, participants, presentation">
+          <div className="meeting__panel-tabs" role="tablist" aria-label="Panel sections">
+            <button role="tab" aria-selected={true} className="meeting__tab-btn" style={{ flex: 1 }}>Notes</button>
+            <button role="tab" aria-selected={false} className="meeting__tab-btn" style={{ flex: 1 }}>Chat</button>
+            <button role="tab" aria-selected={false} className="meeting__tab-btn" style={{ flex: 1 }}>People</button>
+            {activeFile && <button role="tab" aria-selected={false} className="meeting__tab-btn" style={{ flex: 1 }}>Slides</button>}
+            {canPresent && teamFiles.length > 0 && <button role="tab" aria-selected={false} className="meeting__tab-btn" style={{ flex: 1 }}>Present</button>}
           </div>
 
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-              <p className="cap">Presentation Viewer (PDF / PPTX)</p>
-              {canPresent && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div role="tabpanel" className="meeting__panel-content">
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <p className="cap">Collaborative Meeting Notes</p>
+                {notesSaved && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{notesSaved}</span>}
+              </div>
+              <label htmlFor="meeting-notes" className="cap">Collaborative Meeting Notes</label>
+              <textarea id="meeting-notes" className="in" style={{ minHeight: 130, flex: 1, minWidth: 0 }} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <button type="button" onClick={saveNotes} className="btn btn-outline btn-sm" style={{ marginTop: 8 }}>Save Notes</button>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--divider)', marginTop: 14, paddingTop: 10 }}>
+              <p className="cap" style={{ marginBottom: 6 }}>Meeting Chat</p>
+              <div role="log" aria-live="polite" aria-atomic="false" style={{ flex: 1, minHeight: 0, overflowY: 'auto', marginBottom: 8, fontSize: 13 }}>
+                {chat.map((c, i) => (
+                  <div key={i} style={{ marginBottom: 4 }}><strong>{c.sender}:</strong> {c.text}</div>
+                ))}
+              </div>
+              <form onSubmit={sendChat} style={{ display: 'flex', gap: 6 }}>
+                <input className="in" style={{ minHeight: 36, flex: 1, minWidth: 0 }} placeholder="Message..." value={msg} onChange={(e) => setMsg(e.target.value)} />
+                <button type="submit" className="btn btn-sm">Send</button>
+              </form>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--divider)', marginTop: 14, paddingTop: 10 }}>
+              <p className="cap" style={{ marginBottom: 6 }}>Participants ({participants.length})</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {participants.map((p, idx) => (
+                  <div key={p.user || idx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="ini" style={{ background: p.isLocal ? 'var(--accent-fill)' : 'var(--ink)' }}>{(p.name || 'U').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
+                    <div>
+                      <b>{p.name}</b>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{p.isLocal ? 'You' : 'Participant'}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {activeFile && (
+              <div style={{ borderTop: '1px solid var(--divider)', marginTop: 14, paddingTop: 10 }}>
+                <p className="cap" style={{ marginBottom: 6 }}>Presentation</p>
+                <DocumentViewer
+                  file={activeFile}
+                  slide={slide}
+                  onSlideChange={changeSlide}
+                  canControl={Boolean(canPresent)}
+                  style={{ flex: 1, minHeight: 0, minWidth: 0 }}
+                />
+              </div>
+            )}
+
+            {canPresent && teamFiles.length > 0 && (
+              <div style={{ borderTop: '1px solid var(--divider)', marginTop: 14, paddingTop: 10 }}>
+                <p className="cap" style={{ marginBottom: 6 }}>Present a File</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                   {teamFiles.map((f) => (
                     <button
                       key={f._id}
@@ -348,52 +455,54 @@ export default function LiveMeeting() {
                     </button>
                   )}
                 </div>
-              )}
-            </div>
-
-            {activeFile ? (
-              <DocumentViewer
-                file={activeFile}
-                slide={slide}
-                onSlideChange={changeSlide}
-                canControl={Boolean(canPresent)}
-              />
-            ) : (
-              <p style={{ fontSize: 14, color: 'var(--ink-muted)', margin: 0 }}>
-                {teamFiles.length === 0
-                  ? 'Upload a PDF or PPTX in Team Shared Files to present slides live.'
-                  : canPresent
-                  ? 'Select a file above to present it to all participants.'
-                  : 'Waiting for the presenter to start slides.'}
-              </p>
+                {activeFile && (
+                  <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+                    Now presenting: <strong>{activeFile.originalName}</strong> (slide {slide})
+                  </p>
+                )}
+              </div>
             )}
           </div>
-        </div>
+        </aside>
+      </main>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14, alignSelf: 'start' }}>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <p className="cap">Collaborative Meeting Notes</p>
-              {notesSaved && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{notesSaved}</span>}
-            </div>
-            <textarea className="in" style={{ minHeight: 130 }} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            <button type="button" onClick={saveNotes} className="btn btn-outline btn-sm" style={{ marginTop: 8 }}>Save Notes</button>
-          </div>
-
-          <div style={{ borderTop: '1px solid var(--divider)', paddingTop: 10 }}>
-            <p className="cap" style={{ marginBottom: 6 }}>Meeting Chat</p>
-            <div style={{ height: 180, overflowY: 'auto', marginBottom: 8, fontSize: 13 }}>
-              {chat.map((c, i) => (
-                <div key={i} style={{ marginBottom: 4 }}><strong>{c.sender}:</strong> {c.text}</div>
-              ))}
-            </div>
-            <form onSubmit={sendChat} style={{ display: 'flex', gap: 6 }}>
-              <input className="in" style={{ minHeight: 36 }} placeholder="Message..." value={msg} onChange={(e) => setMsg(e.target.value)} />
-              <button type="submit" className="btn btn-sm">Send</button>
-            </form>
-          </div>
+      <footer className="meeting__controls" aria-label="Meeting controls">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={toggleCam} className="btn" aria-pressed={camOn} aria-label={camOn ? 'Disable camera and microphone' : 'Enable camera and microphone'}>
+            {camOn ? '🎥' : '🎥'} {camOn ? 'Camera On' : 'Camera Off'}
+          </button>
+          <button type="button" onClick={shareScreen} className="btn" aria-pressed={sharing} aria-label={sharing ? 'Stop screen share' : 'Start screen share'}>
+            {sharing ? '🖥️' : '🖥️'} {sharing ? 'Sharing' : 'Share'}
+          </button>
+          <button type="button" onClick={() => setPanelOpen(!panelOpen)} className="btn" aria-expanded={panelOpen} aria-controls="meeting-panel" aria-label={panelOpen ? 'Close side panel' : 'Open side panel'}>
+            💬 {panelOpen ? 'Close' : 'Panel'}
+          </button>
+          {canPresent && activeFile && (
+            <button type="button" onClick={stopPresenting} className="btn btn-red" aria-label="Stop presenting">
+              Stop Presenting
+            </button>
+          )}
         </div>
-      </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={endMeeting} className="btn btn-red" disabled={meeting?.status === 'ended'} aria-label="End meeting">
+            Leave Meeting
+          </button>
+        </div>
+      </footer>
+
+      {/* Mobile: full-screen slide viewer when presenting */}
+      {isMobile && activeFile && panelOpen && (
+        <div className="meeting__mobile-slide" role="dialog" aria-modal="true" aria-label="Presentation slide">
+          <button className="meeting__slide-close" onClick={() => setPanelOpen(false)} aria-label="Close slide viewer">✕</button>
+          <DocumentViewer
+            file={activeFile}
+            slide={slide}
+            onSlideChange={changeSlide}
+            canControl={Boolean(canPresent)}
+            style={{ width: '100%', height: '100%', minHeight: 0 }}
+          />
+        </div>
+      )}
     </div>
   );
 }

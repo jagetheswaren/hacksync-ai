@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +31,8 @@ export default function TaskBoard() {
   const [newSubtask, setNewSubtask] = useState('');
   const [commentText, setCommentText] = useState('');
   const [error, setError] = useState('');
+  const newTaskFormRef = useRef(null);
+  const titleInputRef = useRef(null);
 
   useEffect(() => {
     Promise.all([api.get(`/teams/${id}`), api.get(`/tasks?team=${id}`)])
@@ -68,6 +70,10 @@ export default function TaskBoard() {
       setShowNew(false);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not create task.');
+      setTimeout(() => {
+        const firstInvalid = newTaskFormRef.current?.querySelector('[aria-invalid="true"]');
+        firstInvalid?.focus();
+      }, 0);
     }
   };
 
@@ -173,27 +179,27 @@ export default function TaskBoard() {
         </div>
       </div>
 
-      {error && <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 16 }}>{error}</div>}
+      {error && <div id="taskboard-error" className="card" style={{ borderColor: 'var(--accent-fill)', color: 'var(--accent-fill)', marginBottom: 16 }} role="alert">{error}</div>}
 
       {showNew && (
-        <form onSubmit={addTask} className="card" style={{ marginBottom: 18 }}>
+        <form ref={newTaskFormRef} onSubmit={addTask} className="card" style={{ marginBottom: 18 }} noValidate>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-            <input className="in" style={{ flex: '2 1 200px', minWidth: 0 }} required placeholder="New task title..." value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} />
-            <select aria-label="Priority" className="in" style={{ flex: '1 1 120px', minWidth: 0 }} value={newTask.priority} onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })}>
+            <input ref={titleInputRef} className="in" id="new-task-title" style={{ flex: '2 1 200px', minWidth: 0 }} required placeholder="New task title..." value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} aria-invalid={!!error} aria-describedby={error ? 'taskboard-error' : undefined} />
+            <select id="new-task-priority" aria-label="Priority" className="in" style={{ flex: '1 1 120px', minWidth: 0 }} value={newTask.priority} onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })} aria-invalid={!!error} aria-describedby={error ? 'taskboard-error' : undefined}>
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            <select aria-label="Assignee" className="in" style={{ flex: '1 1 150px', minWidth: 0 }} value={newTask.assignedTo} onChange={(e) => setNewTask({ ...newTask, assignedTo: e.target.value })}>
+            <select id="new-task-assignee" aria-label="Assignee" className="in" style={{ flex: '1 1 150px', minWidth: 0 }} value={newTask.assignedTo} onChange={(e) => setNewTask({ ...newTask, assignedTo: e.target.value })} aria-invalid={!!error} aria-describedby={error ? 'taskboard-error' : undefined}>
               <option value="">Unassigned</option>
               {(team?.members || []).map((m) => (
                 <option key={m._id} value={m._id}>{m.name}</option>
               ))}
             </select>
-            <input type="date" aria-label="Due date" className="in" style={{ flex: '1 1 140px', minWidth: 0 }} value={newTask.dueDate} onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })} />
+            <input type="date" id="new-task-due" aria-label="Due date" className="in" style={{ flex: '1 1 140px', minWidth: 0 }} value={newTask.dueDate} onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })} aria-invalid={!!error} aria-describedby={error ? 'taskboard-error' : undefined} />
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <input className="in" style={{ flex: '1 1 200px', minWidth: 0 }} placeholder="Task description (optional)" value={newTask.description} onChange={(e) => setNewTask({ ...newTask, description: e.target.value })} />
+            <input id="new-task-desc" className="in" style={{ flex: '1 1 200px', minWidth: 0 }} placeholder="Task description (optional)" value={newTask.description} onChange={(e) => setNewTask({ ...newTask, description: e.target.value })} aria-invalid={!!error} aria-describedby={error ? 'taskboard-error' : undefined} />
             <button type="submit" className="btn red">Add Task</button>
           </div>
         </form>
@@ -278,14 +284,33 @@ export default function TaskBoard() {
                                 isSel
                                   ? { borderColor: 'var(--btn-text)', color: 'var(--btn-text)' }
                                   : t.priority === 'high'
-                                  ? { borderColor: 'var(--accent)', color: 'var(--accent)' }
+                                  ? { borderColor: 'var(--accent-text)', color: 'var(--accent-text)' }
                                   : {}
                               }
                             >
-                              {t.priority}
+                              {t.priority === 'high' ? '▲ ' : t.priority === 'low' ? '▼ ' : '● '}{t.priority}
                             </span>
                             {t.assignedTo?.name && <span style={{ fontSize: 12 }}>{t.assignedTo.name.split(' ')[0]}</span>}
                             {t.dueDate && <span style={{ fontSize: 11, opacity: 0.75 }}>{new Date(t.dueDate).toLocaleDateString()}</span>}
+                          </div>
+                          {/* Keyboard-accessible move control */}
+                          <div style={{ marginTop: 8 }}>
+                            <label htmlFor={`move-${t._id}`} className="cap" style={{ fontSize: 11 }}>Move to</label>
+                            <select
+                              id={`move-${t._id}`}
+                              className="in"
+                              style={{ minHeight: 36, fontSize: 13, width: '100%', maxWidth: '180px' }}
+                              value={t.status}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                updateTaskFields(t._id, { status: e.target.value });
+                              }}
+                              aria-label={`Move task "${t.title}" to column`}
+                            >
+                              {COLUMNS.map((c) => (
+                                <option key={c.key} value={c.key}>{c.label}</option>
+                              ))}
+                            </select>
                           </div>
                         </div>
                       );
@@ -352,7 +377,7 @@ export default function TaskBoard() {
                       color: selected.status === c.key ? 'var(--btn-text)' : 'var(--ink)',
                     }}
                   >
-                    {c.label}
+                    {c.shape === 'square' ? '■ ' : c.shape === 'circle' ? '● ' : '▲ '}{c.label}
                   </button>
                 ))}
               </div>

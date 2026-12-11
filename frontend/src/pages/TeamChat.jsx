@@ -37,7 +37,15 @@ export default function TeamChat() {
     socket.on('disconnect', () => setConnected(false));
     socket.on('chat:message', (msg) => {
       if (msg.channel === channel) {
-        setMessages((prev) => (prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]));
+        setMessages((prev) => {
+          // Use Map for O(1) dedup instead of O(n) some()
+          const map = new Map(prev.map((m) => [m._id, m]));
+          if (!map.has(msg._id)) {
+            map.set(msg._id, msg);
+            return Array.from(map.values());
+          }
+          return prev;
+        });
       }
     });
     return () => socket.disconnect();
@@ -53,7 +61,14 @@ export default function TeamChat() {
     setError('');
     try {
       const { data } = await api.post(`/chat/${id}`, { text, channel });
-      setMessages((prev) => (prev.some((m) => m._id === data.message._id) ? prev : [...prev, data.message]));
+      setMessages((prev) => {
+        const map = new Map(prev.map((m) => [m._id, m]));
+        if (!map.has(data.message._id)) {
+          map.set(data.message._id, data.message);
+          return Array.from(map.values());
+        }
+        return prev;
+      });
       setText('');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not send message.');
@@ -90,17 +105,34 @@ export default function TeamChat() {
           })}
 
           <div className="cap" style={{ margin: '18px 0 8px' }}>Channels</div>
-          {['general', 'backend', 'frontend', 'design'].map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              onClick={() => setChannel(ch)}
-              className={`sl ${channel === ch ? 'on' : ''}`}
-              style={{ background: 'none', border: 0, cursor: 'pointer', width: '100%' }}
+          {/* Mobile: select dropdown; Desktop: tabs */}
+          <div style={{ display: 'none' }} className="channel-select-mobile" aria-label="Select channel">
+            <select
+              value={channel}
+              onChange={(e) => setChannel(e.target.value)}
+              className="in"
+              style={{ minHeight: 44, fontSize: 16 }}
             >
-              <i /># {ch}
-            </button>
-          ))}
+              {['general', 'backend', 'frontend', 'design'].map((ch) => (
+                <option key={ch} value={ch}>#{ch}</option>
+              ))}
+            </select>
+          </div>
+          <div role="tablist" aria-label="Chat channels" className="channel-tabs-desktop">
+            {['general', 'backend', 'frontend', 'design'].map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                role="tab"
+                aria-selected={channel === ch}
+                onClick={() => setChannel(ch)}
+                className={`sl ${channel === ch ? 'on' : ''}`}
+                style={{ background: 'none', border: 0, cursor: 'pointer', width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 6 }}
+              >
+                <i /># {ch}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Center: AI Summary + Messages + Input */}
@@ -114,7 +146,7 @@ export default function TeamChat() {
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingRight: 6 }}>
+          <div role="log" aria-live="polite" aria-atomic="false" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingRight: 6 }}>
             {loading ? (
               <p className="cap">Loading messages...</p>
             ) : messages.length === 0 ? (
@@ -151,7 +183,7 @@ export default function TeamChat() {
             <div ref={bottomRef} />
           </div>
 
-          <form onSubmit={send} style={{ display: 'flex', border: '2px solid var(--border)', background: 'var(--surface)', marginTop: 14 }}>
+          <form onSubmit={send} style={{ display: 'flex', border: '2px solid var(--border)', background: 'var(--surface)', marginTop: 14, paddingBottom: 'env(safe-area-inset-bottom)' }}>
             <input
               placeholder={`Message #${channel}`}
               value={text}

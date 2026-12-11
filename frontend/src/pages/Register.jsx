@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { RegisterTileRow } from '../components/BauhausTiles';
@@ -9,6 +9,10 @@ export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', skills: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef(null);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+  const formRef = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,6 +23,10 @@ export default function Register() {
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.');
+      setTimeout(() => {
+        const firstInvalid = formRef.current?.querySelector('[aria-invalid="true"]');
+        firstInvalid?.focus();
+      }, 0);
     } finally {
       setBusy(false);
     }
@@ -40,15 +48,16 @@ export default function Register() {
           <RegisterTileRow />
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form ref={formRef} onSubmit={handleSubmit} aria-busy={busy} noValidate>
           {error && (
-            <div className="card" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', marginBottom: 16, fontSize: 14 }}>
+            <div id="register-error" className="card" style={{ borderColor: 'var(--accent-fill)', color: 'var(--accent-fill)', marginBottom: 16, fontSize: 14 }} role="alert">
               {error}
             </div>
           )}
 
           <label className="cap" htmlFor="n">Name</label>
           <input
+            ref={nameRef}
             id="n"
             name="name"
             autoComplete="name"
@@ -58,10 +67,13 @@ export default function Register() {
             placeholder="Full name"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'register-error' : undefined}
           />
 
           <label className="cap" htmlFor="e">Email</label>
           <input
+            ref={emailRef}
             id="e"
             name="email"
             type="email"
@@ -72,10 +84,13 @@ export default function Register() {
             placeholder="you@college.edu"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'register-error' : undefined}
           />
 
           <label className="cap" htmlFor="p">Password</label>
           <input
+            ref={passwordRef}
             id="p"
             name="password"
             type="password"
@@ -87,6 +102,8 @@ export default function Register() {
             placeholder="At least 8 characters"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'register-error' : undefined}
           />
 
           <label className="cap" htmlFor="s">Skills</label>
@@ -97,6 +114,8 @@ export default function Register() {
             placeholder="React, Node.js, UI design"
             value={form.skills}
             onChange={(e) => setForm({ ...form, skills: e.target.value })}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'register-error' : undefined}
           />
 
           <button type="submit" disabled={busy} className="btn red" style={{ width: '100%' }}>
@@ -105,7 +124,7 @@ export default function Register() {
 
           <div style={{ fontSize: 14, marginTop: 18 }}>
             Already registered?{' '}
-            <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+            <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>
               Login
             </Link>
           </div>

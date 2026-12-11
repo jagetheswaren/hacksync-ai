@@ -199,25 +199,25 @@ export default function Profile() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 28, marginBottom: 36 }}>
         <div>
           <div className="cap">Your account</div>
-          <h1 style={{ fontSize: 52, margin: '6px 0 0' }}>Profile</h1>
+          <h1 style={{ fontSize: 'clamp(32px, 5vw, 52px)', margin: '6px 0 0' }}>Profile</h1>
           <div style={{ fontSize: 15, color: 'var(--ink-soft)', marginTop: 12, maxWidth: 280, lineHeight: 1.5 }}>
             Hover a ring to spin it faster.
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+        <div className="profile-rings" style={{ display: 'flex', gap: 'clamp(16px, 4vw, 40px)', flexWrap: 'wrap', justifyContent: 'center' }}>
           <div style={{ textAlign: 'center' }}>
-            <div className="cr">
+            <div className="cr" style={{ width: 'clamp(120px, 30vw, 190px)', height: 'clamp(120px, 30vw, 190px)' }}>
               <RingText text={profileRingText} />
               <div className="crc">
                 <div
                   style={{
-                    width: 84,
-                    height: 84,
+                    width: 'clamp(60px, 15vw, 84px)',
+                    height: 'clamp(60px, 15vw, 84px)',
                     borderRadius: '50%',
-                    background: '#E0322D',
+                    background: 'var(--accent-fill)',
                     color: '#fff',
-                    fontSize: 28,
+                    fontSize: 'clamp(18px, 4vw, 28px)',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
@@ -237,16 +237,16 @@ export default function Profile() {
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <div className="cr">
+            <div className="cr" style={{ width: 'clamp(120px, 30vw, 190px)', height: 'clamp(120px, 30vw, 190px)' }}>
               <RingText text={skillsRingText} reverse />
               <div className="crc">
                 <div
                   style={{
-                    width: 70,
-                    height: 70,
+                    width: 'clamp(50px, 12vw, 70px)',
+                    height: 'clamp(50px, 12vw, 70px)',
                     background: 'var(--ink)',
                     color: 'var(--btn-text)',
-                    fontSize: 34,
+                    fontSize: 'clamp(20px, 5vw, 34px)',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
@@ -261,22 +261,22 @@ export default function Profile() {
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <div className="cr">
+            <div className="cr" style={{ width: 'clamp(120px, 30vw, 190px)', height: 'clamp(120px, 30vw, 190px)' }}>
               <RingText text={rolesRingText} />
               <div className="crc">
                 <div
                   style={{
-                    width: 92,
-                    height: 80,
-                    background: '#E0322D',
+                    width: 'clamp(60px, 15vw, 92px)',
+                    height: 'clamp(50px, 12vw, 80px)',
+                    background: 'var(--accent-fill)',
                     clipPath: 'polygon(50% 0, 100% 100%, 0 100%)',
                     color: '#fff',
-                    fontSize: 26,
+                    fontSize: 'clamp(18px, 4vw, 26px)',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'flex-end',
                     justifyContent: 'center',
-                    paddingBottom: 8,
+                    paddingBottom: 'clamp(4px, 1vw, 8px)',
                   }}
                 >
                   3

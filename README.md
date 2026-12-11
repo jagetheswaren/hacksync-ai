@@ -11,6 +11,8 @@
 
 > **Live GitHub Pages Showcase:** https://jagetheswaren.github.io/hacksync-ai/
 
+> **Phase 3 verification:** [Test results, screenshots, and remaining blockers](./PHASE_3_VERIFICATION_REPORT.md).
+
 ---
 
 ## Architecture
@@ -94,7 +96,7 @@ Full OpenAPI specification: [`docs/openapi.yaml`](./docs/openapi.yaml). Deployme
 ## Local Setup
 
 ### Prerequisites
-- Node.js 20+ and npm
+- Node.js 22+ and npm
 - MongoDB (local Community Server or MongoDB Atlas URI)
 
 ### 1. Backend
@@ -168,10 +170,10 @@ Open `http://localhost:5173`.
 ## Testing Commands
 
 ```bash
-# Backend integration & security tests (8 suites, 50 tests, isolated mongodb-memory-server)
+# Backend integration & security tests (9 suites, 63 tests, isolated mongodb-memory-server)
 cd backend && npm ci && npm test
 
-# Frontend unit & workflow component tests (Vitest + Testing Library, 12 tests)
+# Frontend unit & workflow component tests (Vitest + Testing Library, 30 tests)
 cd frontend && npm ci && npm test
 
 # Production bundle & GitHub Pages build verification
@@ -182,6 +184,6 @@ cd frontend && npm run build
 
 ## Production Deployment, Security Notes & Known Limitations
 
-- **GitHub Pages vs. Full-Stack Production Hosting:** GitHub Pages (`https://jagetheswaren.github.io/hacksync-ai/`) serves a static bundle and uses an interactive demo adapter unless pointed at a live backend via **Demo · Connect API**. Full-stack production persistence requires deploying [`backend/`](./backend) (`render.yaml`) and [`frontend/`](./frontend) (`frontend/vercel.json`) with MongoDB Atlas per [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
+- **GitHub Pages vs. Full-Stack Production Hosting:** GitHub Pages (`https://jagetheswaren.github.io/hacksync-ai/`) serves the static frontend bundle. Its build is configured to call the deployed API and Socket.IO service; persistent data and authenticated workflows depend on those services and MongoDB being available. For self-hosting, deploy [`backend/`](./backend) (`render.yaml`) and [`frontend/`](./frontend) (`frontend/vercel.json`) with MongoDB Atlas as described in [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 - **Security Controls:** HttpOnly JWT cookies (`SameSite=lax` locally, `SameSite=none; Secure` in production), `trust proxy` enabled for reverse proxies, Origin/Referer CSRF check in production, per-user AI quota, magic-byte upload validation, AES-256-GCM encrypted GitHub tokens, SHA-256 single-use expiring email/reset tokens, and Socket.IO room/presenter verification.
-- **Third-Party Key Dependencies:** Email delivery (**Resend**), GitHub account linking/authenticated repo stats (**GitHub OAuth / Token**), and **Sentry** error reporting require their respective environment variables; without them, affected endpoints fail safely or log skipped/unconfigured status. LiveKit multi-user SFU room connection was verified; full two-device webcam/audio transmission requires physical multi-device browser verification.
+- **Third-Party Key Dependencies:** Email delivery (**Resend**), GitHub account linking/authenticated repo stats (**GitHub OAuth / Token**), and **Sentry** error reporting require their respective environment variables; without them, affected endpoints fail safely or log skipped/unconfigured status. LiveKit is configured for SFU meetings; two-device media and permission handling require multi-device browser verification.

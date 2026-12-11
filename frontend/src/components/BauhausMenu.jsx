@@ -82,7 +82,7 @@ export default function BauhausMenu({ primaryTeamId }) {
         type="button"
         onClick={toggleTheme}
         className="btn btn-outline btn-sm"
-        aria-label="Toggle theme"
+        aria-label={dark ? 'Light theme' : 'Dark theme'}
       >
         {dark ? 'Light' : 'Dark'}
       </button>
@@ -94,7 +94,7 @@ export default function BauhausMenu({ primaryTeamId }) {
     <>
       <StaggeredMenu
         position="right"
-        colors={['#E0322D', '#403E3F']}
+        colors={['var(--accent-fill)', 'var(--ink)']}
         items={menuItems}
         socialItems={socialItems}
         displaySocials
@@ -104,7 +104,7 @@ export default function BauhausMenu({ primaryTeamId }) {
         menuButtonColor="var(--ink)"
         openMenuButtonColor="var(--ink)"
         changeMenuColorOnOpen={false}
-        accentColor="#C9261F"
+        accentColor="var(--accent-text)"
         closeOnClickAway
       />
 

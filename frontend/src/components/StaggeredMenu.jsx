@@ -5,7 +5,7 @@ import './StaggeredMenu.css';
 
 export const StaggeredMenu = ({
   position = 'right',
-  colors = ['#E0322D', '#403E3F'],
+  colors = ['var(--accent-fill)', 'var(--ink)'],
   items = [],
   socialItems = [],
   displaySocials = true,
@@ -15,7 +15,7 @@ export const StaggeredMenu = ({
   headerActions,
   menuButtonColor = 'var(--ink)',
   openMenuButtonColor = 'var(--ink)',
-  accentColor = '#C9261F',
+  accentColor = 'var(--accent-text)',
   changeMenuColorOnOpen = true,
   isFixed = false,
   closeOnClickAway = true,
@@ -311,6 +311,8 @@ export const StaggeredMenu = ({
         animateIcon(false);
         animateColor(false);
         animateText(false);
+        // Restore body scroll
+        document.body.style.overflow = '';
         if (restoreFocus && toggleBtnRef.current && document.activeElement !== toggleBtnRef.current) {
           toggleBtnRef.current.focus();
         }
@@ -335,6 +337,8 @@ export const StaggeredMenu = ({
     animateIcon(true);
     animateColor(true);
     animateText(true);
+    // Lock body scroll
+    document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => {
       panelRef.current?.querySelector('.sm-panel-item, a, button')?.focus();
     });
@@ -377,6 +381,40 @@ export const StaggeredMenu = ({
     };
   }, [closeOnClickAway, open, closeMenu]);
 
+  // Focus trap inside drawer
+  React.useEffect(() => {
+    if (!open || !panelRef.current) return;
+
+    const focusableSelectors = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+    const getFocusableElements = () => Array.from(panelRef.current?.querySelectorAll(focusableSelectors) || []).filter((el) => el.offsetParent !== null);
+
+    const handleTab = (event) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusableElements();
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey) {
+        if (document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    panelRef.current.addEventListener('keydown', handleTab);
+    return () => {
+      panelRef.current?.removeEventListener('keydown', handleTab);
+    };
+  }, [open]);
+
   return (
     <div
       className={(className ? className + ' ' : '') + 'staggered-menu-wrapper' + (isFixed ? ' fixed-wrapper' : '')}
@@ -385,7 +423,7 @@ export const StaggeredMenu = ({
       data-open={open || undefined}
     >
       <div ref={preLayersRef} className="sm-prelayers" aria-hidden="true">
-        {(colors && colors.length ? colors.slice(0, 4) : ['#E0322D', '#403E3F']).map((c, i) => (
+        {(colors && colors.length ? colors.slice(0, 4) : ['var(--accent-fill)', 'var(--ink)']).map((c, i) => (
           <div key={i} className="sm-prelayer" style={{ background: c }} />
         ))}
       </div>
@@ -423,7 +461,7 @@ export const StaggeredMenu = ({
         </div>
       </header>
 
-      <aside id="staggered-menu-panel" ref={panelRef} className="staggered-menu-panel" aria-hidden={!open}>
+      <aside id="staggered-menu-panel" ref={panelRef} className="staggered-menu-panel" role="navigation" aria-label="Main menu" aria-hidden={!open}>
         <div className="sm-panel-inner">
           <ul className="sm-panel-list" role="list" data-numbering={displayItemNumbering || undefined}>
             {items.map((it, idx) => (

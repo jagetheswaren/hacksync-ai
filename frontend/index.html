@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HackSync AI — Hackathon Management Platform</title>
+    <meta name="description" content="Find your hackathon team, organize projects, manage tasks, and collaborate with HackSync AI." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="icon" type="image/x-icon" href="./favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,9 +13,54 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* Inline loading shell - shows before React hydrates */
+      :root { --bg: #F4F4F0; --ink: #403E3F; --accent-fill: #E0322D; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+      #root { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+      .shell { text-align: center; }
+      .shell__logo { width: 48px; height: 48px; margin: 0 auto 16px; display: flex; gap: 4px; }
+      .shell__logo > span { width: 16px; height: 16px; flex-shrink: 0; }
+      .shell__logo > span:nth-child(1) { background: var(--ink); }
+      .shell__logo > span:nth-child(2) { background: var(--accent-fill); border-radius: 50%; }
+      .shell__logo > span:nth-child(3) { background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+      .shell__text { font-size: 14px; color: var(--ink); opacity: 0.6; }
+      @media (prefers-reduced-motion: reduce) { .shell__logo > span { animation: none !important; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <noscript>
+      <div style="padding: 48px 24px; text-align: center; font-family: system-ui, sans-serif; background: #F4F4F0; color: #403E3F;">
+        <strong>Enable JavaScript</strong> to use HackSync AI.
+      </div>
+    </noscript>
+    <div id="root">
+      <div class="shell" aria-hidden="true">
+        <div class="shell__logo" role="img" aria-label="HackSync">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="shell__text">Loading HackSync AI…</div>
+      </div>
+    </div>
+    <script>
+      // Capture 404.html redirect for GitHub Pages SPA routing
+      // 404.html redirects to /hacksync-ai/?/teams/123/board?x=1#hash
+      (function () {
+        var search = window.location.search;
+        // Match: ?<path>[?query][#hash] where path starts with /
+        var match = search.match(/^\?(\/[^?#]*)(\?[^#]*)?(#.*)?$/);
+        if (match) {
+          var path = decodeURIComponent(match[1]);
+          var query = match[2] || '';
+          var hash = match[3] || '';
+          // Validate: internal path only, no protocol, no //
+          if (path.startsWith('/') && !path.startsWith('//') && !/^[a-z]+:/i.test(path)) {
+            history.replaceState(null, '', path + query + hash);
+          }
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
