@@ -33,6 +33,8 @@ jobs:
         env:
           VITE_BASE: /hacksync-ai/
           VITE_HASH_ROUTER: 'true'
+          VITE_API_URL: https://hacksync-ai-backend.onrender.com/api
+          VITE_SOCKET_URL: https://hacksync-ai-backend.onrender.com
         run: npm run build
 
       - name: Include 21-page design showcase alongside app
