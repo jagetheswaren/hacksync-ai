@@ -324,10 +324,33 @@ textarea.in {
 
 .tiles-hero {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
-  grid-auto-rows: 120px;
-  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: clamp(6px, 1vw, 12px);
   max-width: 100%;
+}
+
+.home-content-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 250px);
+  align-items: end;
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.home-featured-event {
+  width: 100%;
+  max-width: 250px;
+}
+
+.home-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: 36px;
+  margin-top: 32px;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 .tiles-3 {
@@ -407,6 +430,13 @@ textarea.in {
   .tiles-ai {
     display: none;
   }
+  .home-content-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .home-featured-event {
+    max-width: 100%;
+  }
   /* tiles-hero, tiles-3, tiles-2 now use auto-fit in base class */
 }
 
@@ -416,6 +446,15 @@ textarea.in {
   }
   .hero-dots {
     display: none;
+  }
+  .tiles-hero {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .home-links {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 28px;
   }
   .notif-panel {
     position: fixed;

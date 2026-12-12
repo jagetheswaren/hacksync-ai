@@ -27,10 +27,10 @@ export default function Home() {
             Build it. Ship it.
           </h1>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 36, flexWrap: 'wrap' }}>
+          <div className="home-content-row">
             <HeroTileGrid />
 
-            <div style={{ width: 250, maxWidth: '100%' }}>
+            <div className="home-featured-event">
               <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>01</div>
               <div style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 500 }}>
                 Open event
@@ -55,7 +55,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 36, marginTop: 48, fontSize: 13, color: 'var(--ink-soft)' }}>
+          <div className="home-links">
             <Link to="/events">Events</Link>
             <Link to="/showcase">Showcase</Link>
             <Link to="/login">Login</Link>
