@@ -12,6 +12,7 @@ export const StaggeredMenu = ({
   displayItemNumbering = true,
   className,
   logoNode,
+  headerNav,
   headerActions,
   menuButtonColor = 'var(--ink)',
   openMenuButtonColor = 'var(--ink)',
@@ -432,6 +433,8 @@ export const StaggeredMenu = ({
         <Link to="/" onClick={() => closeMenu(false)} className="sm-logo" aria-label="HackSync Home">
           {logoNode}
         </Link>
+
+        {headerNav}
 
         <div className="sm-header-actions">
           {headerActions}
