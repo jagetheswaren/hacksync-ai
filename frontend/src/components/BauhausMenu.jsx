@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { BauhausLogo } from './BauhausTiles';
@@ -49,6 +49,9 @@ export default function BauhausMenu({ primaryTeamId }) {
         { label: 'Home', link: '/' },
         { label: 'Events', link: '/events' },
         { label: 'Showcase', link: '/showcase' },
+        { label: 'Dashboard', link: '/dashboard' },
+        { label: 'Teams', link: '/teams' },
+        { label: 'AI Tools', link: '/ai' },
         { label: 'Login', link: '/login' },
         { label: 'Register', link: '/register' },
       ];
@@ -62,20 +65,29 @@ export default function BauhausMenu({ primaryTeamId }) {
       : { label: 'Sign In', link: '/login' },
   ];
 
-  const headerActions = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-      <Link to="/events" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Events</Link>
-      <Link to="/showcase" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Showcase</Link>
-      {user ? (
-        <>
-          <Link to="/dashboard" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Dashboard</Link>
-          <Link to="/teams" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Teams</Link>
-          <Link to="/ai" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>AI Tools</Link>
-        </>
-      ) : (
-        <Link to="/login" className="sm-quick-link" style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Login</Link>
-      )}
+  const headerNav = (
+    <nav className="sm-primary-nav" aria-label="Primary navigation">
+      {[
+        ['Events', '/events'],
+        ['Showcase', '/showcase'],
+        ['Dashboard', '/dashboard'],
+        ['Teams', '/teams'],
+        ['AI Tools', '/ai'],
+      ].map(([label, path]) => (
+        <NavLink
+          key={path}
+          to={path}
+          end={path === '/teams'}
+          className={({ isActive }) => `sm-primary-link${isActive ? ' active' : ''}`}
+        >
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  );
 
+  const headerActions = (
+    <div className="sm-header-utility">
       <NotificationBell />
 
       <button
@@ -100,6 +112,7 @@ export default function BauhausMenu({ primaryTeamId }) {
         displaySocials
         displayItemNumbering
         logoNode={<BauhausLogo size={18} label="HackSync" />}
+        headerNav={headerNav}
         headerActions={headerActions}
         menuButtonColor="var(--ink)"
         openMenuButtonColor="var(--ink)"
