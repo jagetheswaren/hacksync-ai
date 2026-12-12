@@ -186,10 +186,10 @@ export default function DocumentViewer({
         {loading ? (
           <p className="cap">Loading slides...</p>
         ) : error ? (
-          <p style={{ color: 'var(--accent-bright)' }}>{error}</p>
+          <p style={{ color: 'var(--accent-text)' }}>{error}</p>
         ) : (
           <>
-            <p className="cap" style={{ color: 'var(--accent-bright)', marginBottom: 12 }}>
+            <p className="cap" style={{ color: 'var(--accent-text)', marginBottom: 12 }}>
               {file.originalName} · Slide {currentIdx + 1}
             </p>
             <h2 style={{ fontSize: 28, marginBottom: 16 }}>{currentLines[0] || `Slide ${currentIdx + 1}`}</h2>

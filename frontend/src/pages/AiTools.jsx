@@ -322,7 +322,7 @@ export default function AiTools() {
           </form>
           {review && (
             <div className="card-dark">
-              <div className="cap" style={{ color: 'var(--accent-bright)' }}>Suggested Score: {review.suggestedScore}/100</div>
+              <div className="cap" style={{ color: 'var(--accent-text)' }}>Suggested Score: {review.suggestedScore}/100</div>
               <p style={{ margin: '10px 0' }}>{review.summary}</p>
               <div className="cap">Missing Parts</div>
               <ul>{(review.missingParts || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
@@ -344,7 +344,7 @@ export default function AiTools() {
           </form>
           {codeReview && (
             <div className="card-dark">
-              <div className="cap" style={{ color: 'var(--accent-bright)' }}>Code Quality Rating: {codeReview.rating}/100</div>
+              <div className="cap" style={{ color: 'var(--accent-text)' }}>Code Quality Rating: {codeReview.rating}/100</div>
               <p style={{ margin: '10px 0' }}>{codeReview.summary}</p>
               <div className="cap">Security Suggestions</div>
               <ul>{(codeReview.securityIssues || []).map((s, i) => <li key={i}>{s}</li>)}</ul>
@@ -364,7 +364,7 @@ export default function AiTools() {
           </form>
           {analysis && (
             <div className="card-dark">
-              <div className="cap" style={{ color: 'var(--accent-bright)' }}>Feasibility: {analysis.feasibilityScore}/100 · {analysis.complexity}</div>
+              <div className="cap" style={{ color: 'var(--accent-text)' }}>Feasibility: {analysis.feasibilityScore}/100 · {analysis.complexity}</div>
               <h3 style={{ margin: '10px 0' }}>Risks</h3>
               <ul>{(analysis.risks || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
               <h3>Recommendations</h3>

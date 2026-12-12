@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import BauhausMenu from './BauhausMenu';
 import { getApiBaseUrl } from '../api/client';
 
 export default function Layout() {
+  const location = useLocation();
   const { user } = useAuth();
   const [primaryTeamId, setPrimaryTeamId] = useState(null);
   const [showBackendNotice, setShowBackendNotice] = useState(true);
@@ -89,9 +90,11 @@ export default function Layout() {
 
       <BauhausMenu primaryTeamId={primaryTeamId} />
 
-      <main id="main-content" style={{ flex: 1, padding: '104px 0 80px' }}>
-        <div className="container">
-          <Outlet />
+      <main id="main-content" className="site-main">
+        <div className="page-frame" key={location.pathname}>
+          <div className="container">
+            <Outlet />
+          </div>
         </div>
       </main>
 

@@ -270,7 +270,7 @@ export default function NotificationBell() {
                   style={{
                     padding: '12px 14px',
                     borderBottom: '1px solid var(--divider)',
-                    borderLeft: n.read ? '4px solid transparent' : '4px solid var(--accent-bright)',
+                    borderLeft: n.read ? '4px solid transparent' : '4px solid var(--accent-fill)',
                     background: n.read ? 'transparent' : 'var(--bg)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -295,7 +295,7 @@ export default function NotificationBell() {
                       {!n.read && (
                         <span
                           aria-label="Unread"
-                          style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-bright)', flex: 'none' }}
+                          style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-fill)', flex: 'none' }}
                         />
                       )}
                       <strong style={{ fontSize: 13 }}>{n.title}</strong>
