@@ -207,7 +207,7 @@ export default function TaskBoard() {
 
       {showAi && (
         <form onSubmit={runAiPlanner} className="card-dark" style={{ marginBottom: 18 }}>
-          <div className="cap" style={{ color: 'var(--accent-bright)', marginBottom: 8 }}>Gemini AI Task Planner</div>
+          <div className="cap" style={{ color: 'var(--accent-text)', marginBottom: 8 }}>Gemini AI Task Planner</div>
           <textarea className="in" placeholder="Describe your hackathon project..." value={aiDesc} onChange={(e) => setAiDesc(e.target.value)} style={{ marginBottom: 12 }} />
           <button type="submit" disabled={aiBusy} className="btn red">{aiBusy ? 'Generating...' : 'Generate & Save to Board →'}</button>
         </form>

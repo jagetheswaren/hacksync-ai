@@ -187,7 +187,7 @@ export default function SubmitProject() {
 
       {review && (
         <div className="card-dark" style={{ marginTop: 24 }}>
-          <div className="cap" style={{ color: 'var(--accent-bright)' }}>AI Review · Suggested Score {review.suggestedScore}/100</div>
+          <div className="cap" style={{ color: 'var(--accent-text)' }}>AI Review · Suggested Score {review.suggestedScore}/100</div>
           <p style={{ marginTop: 8 }}>{review.summary}</p>
           {review.missingParts?.length > 0 && (
             <ul>{review.missingParts.map((m, i) => <li key={i}>{m}</li>)}</ul>

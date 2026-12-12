@@ -2,7 +2,7 @@ export function BauhausLogo({ size = 20, label = 'HackSync' }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 18 }}>
       <span style={{ width: size, height: size, background: 'var(--ink)', display: 'inline-block' }} />
-      <span style={{ width: size, height: size, borderRadius: '50%', background: 'var(--accent-bright)', display: 'inline-block' }} />
+      <span style={{ width: size, height: size, borderRadius: '50%', background: 'var(--accent-fill)', display: 'inline-block' }} />
       <span
         style={{
           width: size,

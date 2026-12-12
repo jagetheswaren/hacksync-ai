@@ -11,6 +11,12 @@
 
 > **Live GitHub Pages Showcase:** https://jagetheswaren.github.io/hacksync-ai/
 
+> **Responsive UI preview:** The red circle mark, outlined page frame, and route transitions now carry across the app screens. Motion follows the device's reduced-motion setting.
+
+![HackSync homepage with responsive frame, Bauhaus tile artwork, and red circle mark](./docs/assets/design-frame-desktop.png)
+
+[View the mobile layout preview](./docs/assets/design-frame-mobile.png) · [Open the live showcase](https://jagetheswaren.github.io/hacksync-ai/)
+
 > **Phase 3 verification:** [Test results, screenshots, and remaining blockers](./PHASE_3_VERIFICATION_REPORT.md).
 
 ---
